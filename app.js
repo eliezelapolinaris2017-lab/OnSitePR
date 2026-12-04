@@ -251,38 +251,46 @@ function quoteReference(order) {
 
 function printQuote(order) {
   const print = byId('print-quote');
-  const table = document.createElement('table');
-  const headings = table.createTHead().insertRow();
-  for (const title of ['Partida', 'Cantidad / horas', 'Precio unitario', 'Importe']) {
-    const heading = element('th', title);
-    heading.scope = 'col';
-    headings.append(heading);
-  }
-  const body = table.createTBody();
-  for (const item of order.items) {
-    const row = body.insertRow();
-    row.append(
-      element('td', [item.category, item.description].join(' · ')),
-      element('td', item.quantity),
-      element('td', money(item.priceCents)),
-      element('td', money(lineCents(item))),
-    );
-  }
   const { businessName, businessPhone, businessEmail, businessAddress, quoteNote } = workshop.settings;
-  const contact = [businessPhone, businessEmail, businessAddress].filter(Boolean).join(' · ');
-  print.replaceChildren(
-    element('h2', businessName || 'OnSitePR'),
-    ...(contact ? [element('p', contact)] : []),
-    element('h1', `Cotización ${quoteReference(order)}`),
-    element('p', order.customer),
-    element('p', [order.vehicle, order.plate].join(' · ')),
-    element('p', serviceNames[order.service]),
-    table,
-    element('strong', `Total cotizado ${money(totalCents(order.items))}`),
-    ...(quoteNote ? [element('p', quoteNote)] : []),
-  );
+  const contact = [businessPhone, businessEmail, businessAddress].filter(Boolean);
+  const total = totalCents(order.items);
+  const paid = paidCents(order.payments ?? []);
+  const body = print.querySelector('tbody');
+
+  for (const [selector, value] of Object.entries({
+    '.quote-business': businessName || 'OnSitePR',
+    '.quote-reference': quoteReference(order),
+    '.quote-customer': order.customer,
+    '.quote-vehicle': [order.vehicle, order.plate].join(' · '),
+    '.quote-service': serviceNames[order.service],
+    '.quote-delivery dd': [(order.due || '').split('-').reverse().join('/'), order.dueTime].filter(Boolean).join(' · '),
+    '.quote-note p': quoteNote,
+    '.quote-total': money(total),
+    '.quote-payment dd': money(paid),
+    '.quote-balance dd': money(total - paid),
+  })) print.querySelector(selector).textContent = value;
+
+  print.querySelector('.quote-contact').replaceChildren(...contact.map((value) => element('div', value)));
+  print.querySelector('.quote-delivery').hidden = !order.due;
+  print.querySelector('.quote-note').hidden = !quoteNote;
+  print.querySelector('.quote-payment').hidden = paid === 0;
+  print.querySelector('.quote-balance').hidden = paid === 0;
+
+  body.replaceChildren(...order.items.map((item) => {
+    const row = document.createElement('tr');
+    const description = element('td', item.description);
+    description.append(element('small', item.category));
+    row.append(description, element('td', item.quantity), element('td', money(item.priceCents)), element('td', money(lineCents(item))));
+    return row;
+  }));
+
+  const title = document.title;
+  document.title = `Cotización ${quoteReference(order)}`;
   document.body.classList.add('printing-quote');
-  window.addEventListener('afterprint', () => document.body.classList.remove('printing-quote'), { once: true });
+  window.addEventListener('afterprint', () => {
+    document.body.classList.remove('printing-quote');
+    document.title = title;
+  }, { once: true });
   window.print();
 }
 

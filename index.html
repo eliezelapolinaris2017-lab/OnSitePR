@@ -115,7 +115,39 @@
 <p id="error" role="alert"></p>
 </form>
 </dialog>
-<section id="print-quote" aria-label="Cotización para imprimir"></section>
+<section id="print-quote" aria-label="Cotización para imprimir">
+  <div class="quote-header">
+    <div>
+      <p class="quote-business"></p>
+      <address class="quote-contact"></address>
+    </div>
+    <div class="quote-document">
+      <h1>Cotización</h1>
+      <p class="quote-reference"></p>
+    </div>
+  </div>
+  <dl class="quote-details">
+    <div><dt>Cliente</dt><dd class="quote-customer"></dd></div>
+    <div><dt>Vehículo</dt><dd class="quote-vehicle"></dd></div>
+    <div><dt>Tipo de servicio</dt><dd class="quote-service"></dd></div>
+    <div class="quote-delivery"><dt>Entrega estimada</dt><dd></dd></div>
+  </dl>
+  <table class="quote-table" aria-label="Partidas cotizadas">
+    <colgroup><col><col class="quote-qty"><col class="quote-amount"><col class="quote-amount"></colgroup>
+    <thead><tr>
+      <th scope="col">Partida</th><th scope="col">Cant. / h</th><th scope="col">Precio unitario</th><th scope="col">Importe</th>
+    </tr></thead>
+    <tbody></tbody>
+  </table>
+  <div class="quote-footer">
+    <div class="quote-note"><h2>Nota del taller</h2><p></p></div>
+    <dl class="quote-totals">
+      <div><dt>Total cotizado</dt><dd class="quote-total"></dd></div>
+      <div class="quote-payment"><dt>Pagado</dt><dd></dd></div>
+      <div class="quote-balance"><dt>Balance</dt><dd></dd></div>
+    </dl>
+  </div>
+</section>
 <template id="line"><div class="line">
 <label>Categoría<select data-field="category"></select></label>
 <label>Descripción<input data-field="description" required></label>

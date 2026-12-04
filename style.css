@@ -36,15 +36,7 @@ form { display: grid; gap: .8rem; }
 .card-actions a { color: #6ee7c5; font-weight: 700; }
 .card-actions button { font-size: .9rem; }
 #print-quote { display: none; }
-@media print {
-  body.printing-quote { color: #000; background: #fff; color-scheme: light; }
-  body.printing-quote > :not(#print-quote) { display: none !important; }
-  body.printing-quote #print-quote { display: block; }
-  #print-quote p { color: #333; }
-  #print-quote table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
-  #print-quote th, #print-quote td { text-align: left; padding: .45rem; border-bottom: 1px solid #aaa; }
-  #print-quote tr { break-inside: avoid; }
-}
+
 
 .order-header { padding: .9rem 1rem; background: #1b2e40; border-radius: .65rem; }
 .order-header :last-child { margin-bottom: 0; }
@@ -71,6 +63,61 @@ form { display: grid; gap: .8rem; }
 #settings-error:empty, .settings-status:empty { display: none; }
 .settings-status { text-align: center; margin: 0 0 1rem; color: #6ee7c5; }
 .line-actions { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+@page quote-sheet { size: letter; margin: .62in; }
+
 @media print {
-  #print-quote > p { white-space: pre-wrap; }
+  body.printing-quote { color: #172638; background: white; color-scheme: light; }
+  body.printing-quote > :not(#print-quote) { display: none !important; }
+  body.printing-quote #print-quote { display: block; }
+  #print-quote { page: quote-sheet; font: 10pt/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
+  #print-quote p, #print-quote dd { color: inherit; margin: 0; }
+  .quote-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 18pt;
+    padding: 0 0 16pt;
+    border-top: 4pt solid #137b70;
+    border-bottom: 1pt solid #aebec9;
+    padding-top: 16pt;
+    break-inside: avoid;
+  }
+  #print-quote .quote-business { font-size: 15pt; font-weight: 750; line-height: 1.2; }
+  .quote-contact { color: #43556a; font-style: normal; margin-top: 5pt; }
+  .quote-document { text-align: right; }
+  .quote-document h1 { font-size: 24pt; line-height: 1; margin: 0 0 6pt; letter-spacing: -.035em; }
+  #print-quote .quote-reference { font-size: 10pt; color: #14695f; font-weight: 750; }
+  .quote-details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9pt 18pt;
+    margin: 0;
+    padding: 13pt 0;
+    break-inside: avoid;
+  }
+  .quote-details dt, .quote-note h2 { color: #43556a; font-weight: 700; font-size: 8pt; letter-spacing: .04em; text-transform: uppercase; }
+  .quote-details dd { font-weight: 600; }
+  .quote-table { width: 100%; border-collapse: collapse; margin: 5pt 0 16pt; table-layout: fixed; }
+  .quote-qty { width: 12%; }
+  .quote-amount { width: 20%; }
+  .quote-table thead { display: table-header-group; }
+  .quote-table th, .quote-table td { padding: 7pt 5pt; border-bottom: .6pt solid #c7d3db; vertical-align: top; }
+  .quote-table th { color: #14695f; border-top: 1.2pt solid #137b70; border-bottom-color: #137b70; font-size: 8pt; }
+  .quote-table th:first-child, .quote-table td:first-child { text-align: left; }
+  .quote-table th:not(:first-child), .quote-table td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+  .quote-table small { display: block; color: #43556a; margin-top: 1pt; }
+  .quote-table tr { break-inside: avoid; }
+  .quote-footer { display: flow-root; }
+  .quote-totals {
+    width: 44%;
+    margin: 0 0 12pt auto;
+    padding: 7pt 0;
+    border-top: 1.8pt solid #137b70;
+    break-inside: avoid;
+  }
+  .quote-totals div { display: flex; justify-content: space-between; gap: 7pt; font-variant-numeric: tabular-nums; }
+  .quote-totals div:first-child, .quote-balance { font-weight: 750; }
+  .quote-totals div:first-child { font-size: 12pt; }
+  .quote-note { margin-bottom: 12pt; }
+  .quote-note h2 { break-after: avoid; }
+  .quote-note p { white-space: pre-wrap; }
 }
