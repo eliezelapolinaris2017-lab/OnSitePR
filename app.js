@@ -21,12 +21,7 @@ let photos = [];
 let photoReading = false;
 const links = Array.from(byId('module-nav').querySelectorAll('[data-view]'));
 const validViews = new Set(links.map((link) => link.dataset.view));
-const tabLabels = { home: 'Inicio', records: 'Fichas', book: 'Libro digital', repairs: 'Presupuestos de reparación',
-  parts: 'Presupuestos de partes', photos: 'DVI', balances: 'Cuentas por cobrar', payments: 'Pagos recibidos',
-  settings: 'Configuración', ...businessTitles };
-const openTabs = new Set(['home']);
 let activeView = findView();
-openTabs.add(activeView);
 
 function findView() {
   const requested = new URLSearchParams(window.location.search).get('modulo');
@@ -522,10 +517,10 @@ function applyAppearance() {
   root.setProperty('--wallpaper', /^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(wallpaper) ? `url("${wallpaper}")` : 'none');
 }
 
-function openTab(view, updateAddress = true) {
+function openModule(view, updateAddress = true) {
   if (!validViews.has(view)) return;
   activeView = view;
-  openTabs.add(view);
+  if (view !== 'settings' && settingsDialog.open) settingsDialog.close();
   if (updateAddress) {
     const url = new URL(window.location.href);
     if (view === 'home') url.searchParams.delete('modulo');
@@ -535,36 +530,18 @@ function openTab(view, updateAddress = true) {
   render();
   if (view === 'settings' && !settingsDialog.open) openSettings();
   if (compactModules.matches) modulePanel.open = false;
+  if (view !== 'settings') {
+    const heading = document.querySelector('main > section:not([hidden]) h1');
+    heading?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
 }
 
-function renderTabs() {
+function updateModuleMenu() {
   for (const link of links) {
     if (link.dataset.view === activeView) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  byId('workspace-tabs').replaceChildren(...Array.from(openTabs, (view) => {
-    const tab = elTab(view);
-    if (view === 'home') return tab;
-    const group = element('span', '');
-    const close = element('button', '×');
-    close.type = 'button';
-    close.setAttribute('aria-label', `Cerrar ${tabLabels[view]}`);
-    close.onclick = () => {
-      openTabs.delete(view);
-      if (activeView === view) openTab(Array.from(openTabs).at(-1));
-      else renderTabs();
-    };
-    group.append(tab, close);
-    return group;
-  }));
-}
-
-function elTab(view) {
-  const tab = element('button', tabLabels[view]);
-  tab.type = 'button';
-  tab.setAttribute('aria-pressed', String(view === activeView));
-  tab.onclick = () => openTab(view);
-  return tab;
 }
 
 function renderBusiness(view) {
@@ -591,7 +568,7 @@ function renderBusiness(view) {
 function render() {
   byId('workshop-name').textContent = workshop.settings.businessName || serviceNames[workshop.mode];
   applyAppearance();
-  renderTabs();
+  updateModuleMenu();
   const business = Object.hasOwn(businessTitles, activeView);
   const module = moduleViews[activeView];
   byId('book-view').hidden = activeView !== 'book';
@@ -707,9 +684,9 @@ byId('module-nav').onclick = (event) => {
   const link = event.target.closest('a[data-view]');
   if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  openTab(link.dataset.view);
+  openModule(link.dataset.view);
 };
-window.addEventListener('popstate', () => openTab(findView(), false));
+window.addEventListener('popstate', () => openModule(findView(), false));
 const initialGroup = links.find((link) => link.dataset.view === activeView)?.closest('details');
 if (initialGroup && initialGroup !== modulePanel) initialGroup.open = true;
 for (const id of ['book-search', 'book-from', 'book-to', 'book-movement']) byId(id).oninput = renderBook;

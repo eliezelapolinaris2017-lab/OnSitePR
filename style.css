@@ -210,13 +210,6 @@ input[type="color"] { padding: .3rem; }
   .quote-note p { white-space: pre-wrap; }
 }
 
-#workspace-tabs { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: 1rem; }
-#workspace-tabs:empty { display: none; }
-#workspace-tabs > span { display: inline-flex; }
-#workspace-tabs button { min-height: 40px; background: var(--surface); color: var(--ink); font-size: .9rem; }
-#workspace-tabs button[aria-pressed="true"] { background: var(--selected); color: var(--accent); }
-#workspace-tabs span button:first-child { border-radius: .45rem 0 0 .45rem; }
-#workspace-tabs span button:last-child { border-left: 0; border-radius: 0 .45rem .45rem 0; }
 #module-actions:empty { display: none; }
 #module-results form > button { justify-self: start; }
 .business-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); align-items: end; gap: .5rem; margin-bottom: .7rem; }

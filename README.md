@@ -16,7 +16,7 @@ Los datos y las fotos se guardan en el navegador. Usa datos de prueba. La integr
 
 En **Configuración** puedes registrar el perfil comercial, seleccionar el tipo de taller, ajustar el estado inicial, definir tarifas por hora y habilitar métodos de pago. El prefijo de cotización se aplica a las órdenes nuevas. El perfil y la nota para el cliente se toman de la configuración vigente al compartir o imprimir.
 
-Cada módulo abre en una pestaña interna sin recargar el sitio. Ctrl o Cmd + clic abre el enlace en una pestaña del navegador. Las pestañas del navegador reciben cambios guardados en el mismo origen. Configuración permite cambiar los colores del encabezado, las tarjetas y el panel de módulos, además del fondo JPG.
+Cada opción del menú reemplaza el módulo visible sin recargar el sitio. Ctrl o Cmd + clic abre el enlace en una pestaña del navegador. Las pestañas del navegador reciben cambios guardados en el mismo origen. Configuración permite cambiar los colores del encabezado, las tarjetas y el panel de módulos, además del fondo JPG.
 
 El **Libro digital de vehículos** reúne los movimientos registrados en las órdenes. Desde **Entrada y salida** se completan el número de serie/VIN, los datos del dueño, la condición del vehículo y la labor realizada. El libro filtra por fecha o búsqueda y permite imprimir la selección. Las órdenes anteriores sin movimientos registrados se identifican por separado. El libro usa la hora de Puerto Rico y permanece en el almacenamiento local del navegador.
 
