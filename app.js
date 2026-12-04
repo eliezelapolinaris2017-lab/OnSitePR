@@ -1,4 +1,5 @@
 import { paymentMethods, workshopStore } from './storage.js';
+import { businessState, businessTitles, businessView, invoiceBalance, orderType } from './business.js';
 
 const serviceNames = { general: 'Mecánica general', body: 'Hojalatería y pintura', both: 'Ambos' };
 const statuses = ['Recibido', 'Esperando autorización', 'Autorizado', 'En reparación', 'Esperando piezas', 'Listo para entrega', 'Entregado'];
@@ -18,8 +19,19 @@ let editingId = null;
 let activeSection = 'main';
 let photos = [];
 let photoReading = false;
-const requestedView = new URLSearchParams(window.location.search).get('modulo');
-const activeView = Array.from(byId('module-nav').querySelectorAll('[data-view]')).find((link) => link.dataset.view === requestedView)?.dataset.view ?? 'home';
+const links = Array.from(byId('module-nav').querySelectorAll('[data-view]'));
+const validViews = new Set(links.map((link) => link.dataset.view));
+const tabLabels = { home: 'Inicio', records: 'Fichas', book: 'Libro digital', repairs: 'Presupuestos de reparación',
+  parts: 'Presupuestos de partes', photos: 'DVI', balances: 'Cuentas por cobrar', payments: 'Pagos recibidos',
+  settings: 'Configuración', ...businessTitles };
+const openTabs = new Set(['home']);
+let activeView = findView();
+openTabs.add(activeView);
+
+function findView() {
+  const requested = new URLSearchParams(window.location.search).get('modulo');
+  return validViews.has(requested) ? requested : 'home';
+}
 let editingOrder;
 let originalSettings;
 let wallpaperDraft = '';
@@ -102,11 +114,12 @@ function paidCents(payments) {
 }
 
 function updateTotal() {
-  const total = totalCents(readLines());
+  const invoice = editingId && invoiceForOrder(editingId);
+  const total = invoice ? invoice.totalCents : totalCents(readLines());
   const paid = paidCents(readPayments());
   byId('total').value = money(total);
   byId('paid').value = money(paid);
-  byId('balance').value = money(total - paid);
+  byId('balance').value = money(invoice ? invoiceBalance(invoice) : total - paid);
 }
 
 function addPayment(payment) {
@@ -193,6 +206,7 @@ function addLine(item) {
     row.querySelector('[data-field="quantity"]').value = item.quantity;
     row.querySelector('[data-field="price"]').value = item.priceCents / 100;
   } else {
+    if (activeView === 'parts') row.querySelector('select').value = 'Piezas';
     const price = row.querySelector('[data-field="price"]');
     const category = row.querySelector('select');
     const applyRate = () => {
@@ -221,6 +235,10 @@ function openOrder(order) {
   byId('mixed-rate-type').value = 'general';
   lines.replaceChildren();
   byId('payments').replaceChildren();
+  const invoice = order && invoiceForOrder(order.id);
+  const paymentPanel = form.querySelector('[data-panel="payments"]');
+  paymentPanel.querySelector('h3').textContent = invoice ? `Pagos trasladados a ${invoice.number}` : 'Pagos registrados';
+  byId('add-payment').hidden = Boolean(invoice);
   photos = [...(order?.photos ?? [])];
   renderPhotos();
   byId('photo-status').textContent = '';
@@ -241,7 +259,10 @@ function openOrder(order) {
       if (field.name && field.name in order) field.value = order[field.name];
     }
     order.items.forEach(addLine);
-    (order.payments ?? []).forEach(addPayment);
+    (invoice?.payments ?? order.payments ?? []).forEach(addPayment);
+    if (invoice) {
+      for (const control of byId('payments').querySelectorAll('input, select, button')) control.disabled = true;
+    }
   }
   updateService();
   updateTotal();
@@ -259,32 +280,40 @@ function quoteReference(order) {
   return order.quotePrefix ? `${order.quotePrefix}-${code}` : code;
 }
 
-function printQuote(order) {
+function printQuote(order, invoice) {
   const print = byId('print-quote');
-  const { businessName, businessPhone, businessEmail, businessAddress, quoteNote } = workshop.settings;
+  const { businessName, businessPhone, businessEmail, businessAddress } = workshop.settings;
+  const quoteNote = invoice ? '' : workshop.settings.quoteNote;
   const contact = [businessPhone, businessEmail, businessAddress].filter(Boolean);
   const total = totalCents(order.items);
   const paid = paidCents(order.payments ?? []);
+  const credited = invoice ? paidCents(invoice.credits) : 0;
+  const reference = invoice ? invoice.number : quoteReference(order);
+  const documentKind = invoice ? 'Factura' : 'Cotización';
   const body = print.querySelector('tbody');
 
   for (const [selector, value] of Object.entries({
     '.quote-business': businessName || 'OnSitePR',
-    '.quote-reference': quoteReference(order),
+    '.quote-kind': documentKind,
+    '.quote-reference': invoice ? `${reference} · ${invoice.date}` : reference,
     '.quote-customer': order.customer,
     '.quote-vehicle': [order.vehicle, order.plate].join(' · '),
-    '.quote-service': serviceNames[order.service],
+    '.quote-service': invoice ? (invoice.kind === 'parts' ? 'Partes' : 'Reparación') : serviceNames[order.service],
     '.quote-delivery dd': [(order.due || '').split('-').reverse().join('/'), order.dueTime].filter(Boolean).join(' · '),
     '.quote-note p': quoteNote,
+    '.quote-total-label': invoice ? 'Total facturado' : 'Total cotizado',
     '.quote-total': money(total),
+    '.quote-credit dd': money(credited),
     '.quote-payment dd': money(paid),
-    '.quote-balance dd': money(total - paid),
+    '.quote-balance dd': money(total - paid - credited),
   })) print.querySelector(selector).textContent = value;
 
   print.querySelector('.quote-contact').replaceChildren(...contact.map((value) => element('div', value)));
   print.querySelector('.quote-delivery').hidden = !order.due;
   print.querySelector('.quote-note').hidden = !quoteNote;
   print.querySelector('.quote-payment').hidden = paid === 0;
-  print.querySelector('.quote-balance').hidden = paid === 0;
+  print.querySelector('.quote-credit').hidden = credited === 0;
+  print.querySelector('.quote-balance').hidden = !invoice && paid === 0;
 
   body.replaceChildren(...order.items.map((item) => {
     const row = document.createElement('tr');
@@ -295,7 +324,7 @@ function printQuote(order) {
   }));
 
   const title = document.title;
-  document.title = `Cotización ${quoteReference(order)}`;
+  document.title = `${documentKind} ${reference}`;
   document.body.classList.add('printing-quote');
   window.addEventListener('afterprint', () => {
     document.body.classList.remove('printing-quote');
@@ -328,6 +357,10 @@ function whatsappQuote(order) {
   return link;
 }
 
+function invoiceForOrder(orderId) {
+  return businessState(workshop).invoices.find((invoice) => invoice.orderId === orderId);
+}
+
 const moduleViews = {
   records: {
     title: 'Fichas de clientes y vehículos',
@@ -352,21 +385,31 @@ const moduleViews = {
     description: 'Balances pendientes de órdenes con cotización.',
     section: 'payments',
     rows: (order) => {
-      const balance = totalCents(order.items) - paidCents(order.payments ?? []);
-      return balance > 0 ? [`Balance pendiente · ${money(balance)}`] : [];
+      const invoice = invoiceForOrder(order.id);
+      const balance = invoice ? invoiceBalance(invoice) : totalCents(order.items) - paidCents(order.payments ?? []);
+      return balance > 0 ? [`${invoice?.number || 'Presupuesto sin facturar'} · Balance pendiente · ${money(balance)}`] : [];
     },
   },
   payments: {
     title: 'Pagos recibidos',
     description: 'Abonos y pagos registrados en las órdenes.',
     section: 'payments',
-    rows: (order) => [...(order.payments ?? [])].sort((a, b) => b.date.localeCompare(a.date))
-      .map((payment) => [payment.date, payment.method, money(payment.amountCents), payment.reference].filter(Boolean).join(' · ')),
+    rows: (order) => {
+      const invoice = invoiceForOrder(order.id);
+      return [...(invoice?.payments ?? order.payments ?? [])].sort((a, b) => b.date.localeCompare(a.date))
+        .map((payment) => [invoice?.number, payment.date, payment.method, money(payment.amountCents), payment.reference].filter(Boolean).join(' · '));
+    },
   },
 };
 
 function renderModule(view) {
   byId('module-title').textContent = view.title;
+  byId('module-actions').replaceChildren();
+  if (activeView === 'parts') {
+    const create = element('button', 'Nuevo presupuesto de partes');
+    create.onclick = () => { openOrder(); showSection('items'); addLine(); };
+    byId('module-actions').append(create);
+  }
   byId('module-description').textContent = view.description;
   const results = workshop.orders.flatMap((order) => {
     const rows = view.rows(order);
@@ -479,18 +522,96 @@ function applyAppearance() {
   root.setProperty('--wallpaper', /^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(wallpaper) ? `url("${wallpaper}")` : 'none');
 }
 
+function openTab(view, updateAddress = true) {
+  if (!validViews.has(view)) return;
+  activeView = view;
+  openTabs.add(view);
+  if (updateAddress) {
+    const url = new URL(window.location.href);
+    if (view === 'home') url.searchParams.delete('modulo');
+    else url.searchParams.set('modulo', view);
+    if (url.href !== window.location.href) history.pushState(null, '', url);
+  }
+  render();
+  if (view === 'settings' && !settingsDialog.open) openSettings();
+  if (compactModules.matches) modulePanel.open = false;
+}
+
+function renderTabs() {
+  for (const link of links) {
+    if (link.dataset.view === activeView) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  byId('workspace-tabs').replaceChildren(...Array.from(openTabs, (view) => {
+    const tab = elTab(view);
+    if (view === 'home') return tab;
+    const group = element('span', '');
+    const close = element('button', '×');
+    close.type = 'button';
+    close.setAttribute('aria-label', `Cerrar ${tabLabels[view]}`);
+    close.onclick = () => {
+      openTabs.delete(view);
+      if (activeView === view) openTab(Array.from(openTabs).at(-1));
+      else renderTabs();
+    };
+    group.append(tab, close);
+    return group;
+  }));
+}
+
+function elTab(view) {
+  const tab = element('button', tabLabels[view]);
+  tab.type = 'button';
+  tab.setAttribute('aria-pressed', String(view === activeView));
+  tab.onclick = () => openTab(view);
+  return tab;
+}
+
+function renderBusiness(view) {
+  byId('module-title').textContent = businessTitles[view];
+  byId('module-description').textContent = '';
+  byId('module-actions').replaceChildren();
+  byId('module-results').replaceChildren(...businessView(workshop, view, {
+    today: localTimestamp().slice(0, 10),
+    commit: async (change) => { workshop = await workshopStore.update(change); render(); },
+    print: (invoice) => printQuote(invoice, invoice),
+    printRecord: (title, reference, rows) => {
+      byId('print-book').replaceChildren(
+        element('h1', `${title} ${reference}`),
+        element('p', workshop.settings.businessName || 'OnSitePR'),
+        ...rows.map((row) => element('p', row)),
+      );
+      document.body.classList.add('printing-book');
+      window.addEventListener('afterprint', () => document.body.classList.remove('printing-book'), { once: true });
+      window.print();
+    },
+  }));
+}
+
 function render() {
   byId('workshop-name').textContent = workshop.settings.businessName || serviceNames[workshop.mode];
   applyAppearance();
+  renderTabs();
+  const business = Object.hasOwn(businessTitles, activeView);
   const module = moduleViews[activeView];
   byId('book-view').hidden = activeView !== 'book';
-  byId('order-view').hidden = Boolean(module) || activeView === 'book' || activeView === 'settings';
-  byId('module-view').hidden = !module;
+  byId('order-view').hidden = Boolean(module) || business || activeView === 'book' || activeView === 'settings';
+  byId('module-view').hidden = !module && !business;
+  if (business) { renderBusiness(activeView); return; }
   if (activeView === 'book') {
     renderBook();
     return;
   }
-  if (activeView === 'settings') return;
+  if (activeView === 'settings') {
+    byId('module-view').hidden = false;
+    byId('module-title').textContent = 'Configuración';
+    byId('module-description').textContent = '';
+    byId('module-results').replaceChildren();
+    const edit = element('button', 'Abrir configuración');
+    edit.onclick = openSettings;
+    byId('module-actions').replaceChildren(edit);
+    return;
+  }
   if (module) {
     renderModule(module);
     return;
@@ -512,7 +633,7 @@ function render() {
   }));
   const query = byId('search').value.trim().toLocaleLowerCase('es');
   const matching = workshop.orders.filter((order) => {
-    if (activeView === 'repairs' && !order.items.length) return false;
+    if (activeView === 'repairs' && (!order.items.length || orderType(order) === 'parts')) return false;
     const matchesStatus = !statusFilter.value || statusFilter.value === order.status;
     return matchesStatus && [order.customer, order.plate, order.vehicle, quoteReference(order)].some((value) => value.toLocaleLowerCase('es').includes(query));
   });
@@ -521,10 +642,16 @@ function render() {
     const edit = element('button', 'Abrir orden');
     edit.className = 'secondary';
     edit.onclick = () => openOrder(order);
+    const invoice = invoiceForOrder(order.id);
     const actions = document.createElement('div');
     actions.className = 'card-actions';
     actions.append(edit);
-    if (order.items.length) {
+    if (invoice) {
+      const print = element('button', 'Imprimir factura');
+      print.className = 'secondary';
+      print.onclick = () => printQuote(invoice, invoice);
+      actions.append(print);
+    } else if (order.items.length) {
       const print = element('button', 'Imprimir cotización');
       print.className = 'secondary';
       print.onclick = () => printQuote(order);
@@ -534,7 +661,7 @@ function render() {
       element('h2', order.plate),
       element('p', [order.vehicle, order.customer].join(' · ')),
       element('p', [quoteReference(order), serviceNames[order.service], order.status].join(' · ')),
-      element('p', `Cotización: ${money(totalCents(order.items))} · Balance: ${money(totalCents(order.items) - paidCents(order.payments ?? []))}`),
+      element('p', invoice ? `${invoice.number} · Facturado ${money(invoice.totalCents)} · Balance ${money(invoiceBalance(invoice))}` : `Cotización: ${money(totalCents(order.items))} · Balance: ${money(totalCents(order.items) - paidCents(order.payments ?? []))}`),
       ...(order.due ? [element('p', `Entrega: ${[order.due, order.dueTime].filter(Boolean).join(' · ')}`)] : []),
       actions,
     );
@@ -576,13 +703,15 @@ const modulePanel = byId('module-panel');
 const compactModules = window.matchMedia('(max-width: 820px)');
 modulePanel.open = !compactModules.matches;
 compactModules.addEventListener('change', (event) => { modulePanel.open = !event.matches; });
-for (const link of byId('module-nav').querySelectorAll('[data-view]')) {
-  if (link.dataset.view !== activeView) continue;
-  link.setAttribute('aria-current', 'page');
-  const group = link.closest('details');
-  if (group && group !== modulePanel) group.open = true;
-  break;
-}
+byId('module-nav').onclick = (event) => {
+  const link = event.target.closest('a[data-view]');
+  if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  openTab(link.dataset.view);
+};
+window.addEventListener('popstate', () => openTab(findView(), false));
+const initialGroup = links.find((link) => link.dataset.view === activeView)?.closest('details');
+if (initialGroup && initialGroup !== modulePanel) initialGroup.open = true;
 for (const id of ['book-search', 'book-from', 'book-to', 'book-movement']) byId(id).oninput = renderBook;
 byId('book-print').onclick = printBook;
 byId('remove-wallpaper').onclick = () => {
@@ -703,13 +832,18 @@ form.onsubmit = async (event) => {
     quotePrefix: editingId ? workshop.orders.find((saved) => saved.id === editingId)?.quotePrefix ?? '' : workshop.settings.quotePrefix,
     items,
     photos,
-    payments: readPayments(),
+    payments: editingOrder && invoiceForOrder(editingOrder.id) ? editingOrder.payments ?? [] : readPayments(),
   };
   savingOrder = true;
   try {
     workshop = await workshopStore.update((current) => {
       if (editingId && JSON.stringify(current.orders.find((saved) => saved.id === editingId)) !== JSON.stringify(editingOrder)) {
         throw new Error('Esta orden cambió en otra pestaña. Vuelve a abrirla para ver los cambios.');
+      }
+      if (editingId && businessState(current).invoices.some((invoice) => invoice.orderId === editingId)) {
+        if (JSON.stringify(order.payments) !== JSON.stringify(editingOrder?.payments ?? [])) {
+          throw new Error('Esta orden ya fue facturada. Registra el pago desde el módulo de facturas.');
+        }
       }
       const orders = editingId ? current.orders.map((saved) => saved.id === editingId ? order : saved) : [order, ...current.orders];
       return { ...current, orders };

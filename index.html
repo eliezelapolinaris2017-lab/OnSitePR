@@ -17,35 +17,36 @@
 <details id="module-panel" open>
   <summary>Módulos del taller</summary>
   <nav id="module-nav" aria-label="Módulos del taller">
-    <a href="?modulo=home" target="_blank" rel="noopener" data-view="home">Inicio</a>
-    <a href="?modulo=book" target="_blank" rel="noopener" data-view="book">Libro digital de vehículos</a>
+    <a href="?modulo=home" data-view="home">Inicio</a>
+    <a href="?modulo=book" data-view="book">Libro digital de vehículos</a>
     <details><summary>Fichas</summary>
-      <a href="?modulo=records" target="_blank" rel="noopener" data-view="records">Clientes y vehículos</a>
+      <a href="?modulo=records" data-view="records">Clientes y vehículos</a>
     </details>
     <details><summary>DVI</summary>
-      <a href="?modulo=photos" target="_blank" rel="noopener" data-view="photos">Fotografías por orden</a>
+      <a href="?modulo=photos" data-view="photos">Fotografías por orden</a>
     </details>
     <details open><summary>Ventas</summary>
       <p class="module-divider">Presupuestos</p>
-      <a href="?modulo=repairs" target="_blank" rel="noopener" data-view="repairs">Reparaciones</a>
-      <a href="?modulo=parts" target="_blank" rel="noopener" data-view="parts">Partes</a>
+      <a href="?modulo=repairs" data-view="repairs">Reparaciones</a>
+      <a href="?modulo=parts" data-view="parts">Partes</a>
       <p class="module-divider">Facturas</p>
-      <button type="button" disabled>Reparaciones</button>
-      <button type="button" disabled>Partes</button>
-      <a href="?modulo=balances" target="_blank" rel="noopener" data-view="balances">Cuentas por cobrar</a>
-      <a href="?modulo=payments" target="_blank" rel="noopener" data-view="payments">Pagos recibidos</a>
-      <button type="button" disabled>Reporte de ganancias</button>
-      <button type="button" disabled>Nota de crédito</button>
-      <button type="button" disabled>Pago a múltiples facturas</button>
+      <a href="?modulo=repairInvoices" data-view="repairInvoices">Reparaciones</a>
+      <a href="?modulo=partInvoices" data-view="partInvoices">Partes</a>
+      <a href="?modulo=balances" data-view="balances">Cuentas por cobrar</a>
+      <a href="?modulo=payments" data-view="payments">Pagos recibidos</a>
+      <a href="?modulo=profits" data-view="profits">Reporte de ganancias</a>
+      <a href="?modulo=credits" data-view="credits">Nota de crédito</a>
+      <a href="?modulo=multiPayments" data-view="multiPayments">Pago a múltiples facturas</a>
     </details>
-    <details><summary>Compras</summary><button type="button" disabled>Órdenes de compra</button></details>
-    <details><summary>Movimientos</summary><button type="button" disabled>Movimientos de inventario</button></details>
-    <details><summary>Reportes</summary><a href="?modulo=payments" target="_blank" rel="noopener" data-view="payments">Pagos recibidos</a><a href="?modulo=balances" target="_blank" rel="noopener" data-view="balances">Balances de órdenes</a></details>
-    <details><summary>Maestros</summary><a href="?modulo=settings" target="_blank" rel="noopener" data-view="settings">Configuración del taller</a></details>
+    <details><summary>Compras</summary><a href="?modulo=purchases" data-view="purchases">Órdenes de compra</a></details>
+    <details><summary>Movimientos</summary><a href="?modulo=inventory" data-view="inventory">Movimientos de inventario</a></details>
+    <details><summary>Reportes</summary><a href="?modulo=payments" data-view="payments">Pagos recibidos</a><a href="?modulo=balances" data-view="balances">Balances de órdenes</a></details>
+    <details><summary>Maestros</summary><a href="?modulo=settings" data-view="settings">Configuración del taller</a></details>
   </nav>
 </details>
 </aside>
 <main>
+<nav id="workspace-tabs" aria-label="Pestañas abiertas"></nav>
 <section id="order-view">
 <section class="intro"><div><h1 id="order-view-title" tabindex="-1">Órdenes de trabajo</h1></div><button id="new">Nueva orden</button></section>
 <section id="summary" aria-label="Resumen"></section>
@@ -58,7 +59,7 @@
 <section id="module-view" hidden aria-labelledby="module-title">
   <h1 id="module-title" tabindex="-1"></h1>
   <p id="module-description"></p>
-  <div id="module-results"></div>
+  <div id="module-actions"></div><div id="module-results"></div>
 </section>
 <section id="book-view" hidden aria-labelledby="book-title">
   <div class="intro"><h1 id="book-title">Libro digital de vehículos</h1><button id="book-print" type="button">Imprimir libro</button></div>
@@ -198,7 +199,7 @@
       <address class="quote-contact"></address>
     </div>
     <div class="quote-document">
-      <h1>Cotización</h1>
+      <h1 class="quote-kind">Cotización</h1>
       <p class="quote-reference"></p>
     </div>
   </div>
@@ -218,7 +219,8 @@
   <div class="quote-footer">
     <div class="quote-note"><h2>Nota del taller</h2><p></p></div>
     <dl class="quote-totals">
-      <div><dt>Total cotizado</dt><dd class="quote-total"></dd></div>
+      <div><dt class="quote-total-label">Total cotizado</dt><dd class="quote-total"></dd></div>
+      <div class="quote-credit" hidden><dt>Créditos</dt><dd></dd></div>
       <div class="quote-payment"><dt>Pagado</dt><dd></dd></div>
       <div class="quote-balance"><dt>Balance</dt><dd></dd></div>
     </dl>
