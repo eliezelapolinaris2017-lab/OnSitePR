@@ -12,7 +12,10 @@
 <main>
 <section class="intro"><div><h1>Órdenes de trabajo</h1><p>Consulta el estado de los vehículos y prepara sus cotizaciones.</p></div><button id="new">Nueva orden</button></section>
 <section id="summary" aria-label="Resumen"></section>
-<label class="search">Buscar órdenes<input id="search" type="search" placeholder="Cliente, tablilla o vehículo"></label>
+<div class="filters">
+<label>Buscar órdenes<input id="search" type="search" placeholder="Cliente, tablilla o vehículo"></label>
+<label>Estado<select id="status-filter"></select></label>
+</div>
 <section id="orders" aria-label="Órdenes"></section>
 </main>
 <dialog id="editor">
@@ -38,6 +41,7 @@
 <p id="error" role="alert"></p>
 </form>
 </dialog>
+<section id="print-quote" aria-label="Cotización para imprimir"></section>
 <template id="line"><div class="line">
 <label>Categoría<select data-field="category"></select></label>
 <label>Descripción<input data-field="description" required></label>

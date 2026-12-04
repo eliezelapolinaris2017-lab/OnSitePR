@@ -9,6 +9,7 @@ const mode = byId('mode');
 const dialog = byId('editor');
 const form = byId('form');
 const lines = byId('lines');
+const statusFilter = byId('status-filter');
 const service = form.elements.service;
 let workshop = workshopStore.load();
 let editingId = null;
@@ -45,11 +46,19 @@ function readLines() {
 }
 
 function totalCents(items) {
-  return items.reduce((total, item) => total + Math.round(item.quantity * item.priceCents), 0);
+  return items.reduce((total, item) => total + lineCents(item), 0);
+}
+
+function lineCents(item) {
+  return Math.round(item.quantity * item.priceCents);
+}
+
+function money(cents) {
+  return currency.format(cents / 100);
 }
 
 function updateTotal() {
-  byId('total').value = currency.format(totalCents(readLines()) / 100);
+  byId('total').value = money(totalCents(readLines()));
 }
 
 function addLine(item) {
@@ -98,6 +107,65 @@ function element(tag, value) {
   return node;
 }
 
+function quoteReference(order) {
+  return order.id.slice(0, 8).toUpperCase();
+}
+
+function printQuote(order) {
+  const print = byId('print-quote');
+  const table = document.createElement('table');
+  const headings = table.createTHead().insertRow();
+  for (const title of ['Partida', 'Cantidad / horas', 'Precio unitario', 'Importe']) {
+    const heading = element('th', title);
+    heading.scope = 'col';
+    headings.append(heading);
+  }
+  const body = table.createTBody();
+  for (const item of order.items) {
+    const row = body.insertRow();
+    row.append(
+      element('td', [item.category, item.description].join(' · ')),
+      element('td', item.quantity),
+      element('td', money(item.priceCents)),
+      element('td', money(lineCents(item))),
+    );
+  }
+  print.replaceChildren(
+    element('h1', `Cotización ${quoteReference(order)}`),
+    element('p', order.customer),
+    element('p', [order.vehicle, order.plate].join(' · ')),
+    element('p', serviceNames[order.service]),
+    table,
+    element('strong', `Total cotizado ${money(totalCents(order.items))}`),
+  );
+  document.body.classList.add('printing-quote');
+  window.addEventListener('afterprint', () => document.body.classList.remove('printing-quote'), { once: true });
+  window.print();
+}
+
+function whatsappQuote(order) {
+  const digits = order.phone.replace(/\D/g, '');
+  const recipient = order.phone.startsWith('+') || digits.length === 11
+    ? digits
+    : digits.length === 10 ? `1${digits}` : '';
+  const message = [
+    `Hola, ${order.customer}. Te compartimos la cotización ${quoteReference(order)} para tu ${order.vehicle} (${order.plate}).`,
+    '',
+    ...order.items.map((item) => `• ${item.description} — ${money(lineCents(item))}`),
+    '',
+    `Total cotizado: ${money(totalCents(order.items))}`,
+    'Déjanos saber si autorizas el trabajo.',
+  ].join('\n');
+  const url = new URL('https://wa.me/');
+  if (/^[1-9]\d{6,14}$/.test(recipient)) url.pathname = recipient;
+  url.searchParams.set('text', message);
+  const link = element('a', 'WhatsApp');
+  link.href = url.href;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
+}
+
 function render() {
   mode.value = workshop.mode;
   const now = new Date();
@@ -114,22 +182,34 @@ function render() {
     return card;
   }));
   const query = byId('search').value.trim().toLocaleLowerCase('es');
-  const matching = workshop.orders.filter((order) => [order.customer, order.plate, order.vehicle].some((value) => value.toLocaleLowerCase('es').includes(query)));
+  const matching = workshop.orders.filter((order) => {
+    const matchesStatus = !statusFilter.value || statusFilter.value === order.status;
+    return matchesStatus && [order.customer, order.plate, order.vehicle].some((value) => value.toLocaleLowerCase('es').includes(query));
+  });
   byId('orders').replaceChildren(...matching.map((order) => {
     const card = document.createElement('article');
     const edit = element('button', 'Abrir orden');
     edit.className = 'secondary';
     edit.onclick = () => openOrder(order);
+    const actions = document.createElement('div');
+    actions.className = 'card-actions';
+    actions.append(edit);
+    if (order.items.length) {
+      const print = element('button', 'Imprimir cotización');
+      print.className = 'secondary';
+      print.onclick = () => printQuote(order);
+      actions.append(print, whatsappQuote(order));
+    }
     card.append(
       element('h2', order.plate),
       element('p', [order.vehicle, order.customer].join(' · ')),
       element('p', [serviceNames[order.service], order.status].join(' · ')),
-      element('p', currency.format(totalCents(order.items) / 100)),
-      edit,
+      element('p', money(totalCents(order.items))),
+      actions,
     );
     return card;
   }));
-  if (!matching.length) byId('orders').append(element('p', query ? 'No se encontraron órdenes.' : 'Todavía no hay órdenes.'));
+  if (!matching.length) byId('orders').append(element('p', query || statusFilter.value ? 'No se encontraron órdenes.' : 'Todavía no hay órdenes.'));
 }
 
 mode.onchange = () => {
@@ -142,6 +222,8 @@ mode.onchange = () => {
     window.alert('No se pudo guardar el modo en este navegador.');
   }
 };
+options(statusFilter, [['', 'Todos los estados'], ...statuses.map((status) => [status, status])]);
+statusFilter.onchange = render;
 byId('search').oninput = render;
 byId('new').onclick = () => openOrder();
 byId('cancel').onclick = () => dialog.close();

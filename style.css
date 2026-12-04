@@ -28,3 +28,20 @@ form { display: grid; gap: .8rem; }
 #error:empty { display: none; }
 #error { color: #ffabaf; }
 @media (max-width: 580px) { .intro { align-items: flex-start; flex-direction: column; } .line { grid-template-columns: 1fr 1fr; padding-bottom: .7rem; border-bottom: 1px solid #304052; } }
+
+.filters { display: flex; align-items: end; gap: .8rem; flex-wrap: wrap; margin: 1.25rem 0; }
+.filters label:first-child { flex: 1 1 15rem; max-width: 26rem; }
+.filters label:last-child { flex: 0 1 14rem; }
+.card-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .7rem; }
+.card-actions a { color: #6ee7c5; font-weight: 700; }
+.card-actions button { font-size: .9rem; }
+#print-quote { display: none; }
+@media print {
+  body.printing-quote { color: #000; background: #fff; color-scheme: light; }
+  body.printing-quote > :not(#print-quote) { display: none !important; }
+  body.printing-quote #print-quote { display: block; }
+  #print-quote p { color: #333; }
+  #print-quote table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  #print-quote th, #print-quote td { text-align: left; padding: .45rem; border-bottom: 1px solid #aaa; }
+  #print-quote tr { break-inside: avoid; }
+}

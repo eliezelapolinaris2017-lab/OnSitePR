@@ -8,4 +8,6 @@ Desde esta carpeta ejecuta `python3 -m http.server 8000` y abre http://localhost
 
 Selecciona el modo del taller en el encabezado. En el modo Ambos, selecciona el tipo de servicio al crear cada orden. Cada partida admite cantidad u horas y precio unitario en dólares. Puedes registrar la autorización como un estado de la orden.
 
+Desde una orden con partidas guardadas puedes imprimir la cotización, guardarla como PDF desde el diálogo de impresión o abrir un borrador en WhatsApp. El listado permite combinar la búsqueda con el filtro de estados.
+
 Los datos de esta etapa se guardan en el navegador. Usa datos de prueba. La integración futura con Supabase deberá incorporar inicio de sesión y aislamiento de datos por taller. El acceso al almacenamiento está en `storage.js`.
