@@ -1,0 +1,30 @@
+:root { font: 16px/1.5 system-ui, sans-serif; color: #edf4fa; background: #0b141e; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+header, .intro, .actions, .total { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+header { padding: 1rem max(5vw, 1rem); border-bottom: 1px solid #304052; background: #111f2d; }
+header strong { font-size: 1.35rem; }
+header span, output { color: #6ee7c5; }
+main { max-width: 1100px; margin: auto; padding: 2rem 1rem; }
+h1, h2, h3, p { margin: 0 0 .6rem; }
+p, small { color: #acbdce; }
+button, input, select, textarea { font: inherit; border: 1px solid #405265; border-radius: .5rem; padding: .55rem .7rem; }
+input, select, textarea { width: 100%; background: #0b141e; color: inherit; }
+button { background: #6ee7c5; color: #09241e; font-weight: 700; cursor: pointer; }
+button.secondary { background: #1b2e40; color: #edf4fa; }
+label { display: grid; gap: .25rem; font-size: .9rem; }
+.search { margin: 1.25rem 0; max-width: 26rem; }
+#summary, #orders, .grid, .line { display: grid; gap: .8rem; }
+#summary { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-top: 1.5rem; }
+#orders { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+article { padding: 1rem; border: 1px solid #304052; border-radius: .75rem; background: #111f2d; }
+#summary strong { display: block; font-size: 1.55rem; }
+dialog { color: inherit; background: #111f2d; border: 1px solid #405265; border-radius: 1rem; width: min(850px, calc(100% - 1.5rem)); max-height: 90vh; padding: 1.25rem; }
+dialog::backdrop { background: #03070cbb; }
+form { display: grid; gap: .8rem; }
+.grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+.line { grid-template-columns: 1fr 1.5fr 1fr 1fr auto; align-items: end; margin-bottom: .75rem; }
+[hidden] { display: none !important; }
+#error:empty { display: none; }
+#error { color: #ffabaf; }
+@media (max-width: 580px) { .intro { align-items: flex-start; flex-direction: column; } .line { grid-template-columns: 1fr 1fr; padding-bottom: .7rem; border-bottom: 1px solid #304052; } }

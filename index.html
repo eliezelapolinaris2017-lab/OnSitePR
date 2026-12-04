@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doctor Car Pro</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header><strong>Doctor Car <span>Pro</span></strong><label>Modo del taller<select id="mode"><option value="general">Mecánica general</option><option value="body">Hojalatería y pintura</option><option value="both">Ambos</option></select></label></header>
+<main>
+<section class="intro"><div><h1>Órdenes de trabajo</h1><p>Consulta el estado de los vehículos y prepara sus cotizaciones.</p></div><button id="new">Nueva orden</button></section>
+<section id="summary" aria-label="Resumen"></section>
+<label class="search">Buscar órdenes<input id="search" type="search" placeholder="Cliente, tablilla o vehículo"></label>
+<section id="orders" aria-label="Órdenes"></section>
+</main>
+<dialog id="editor">
+<form id="form">
+<h2 id="editor-title">Nueva orden</h2>
+<div class="grid">
+<label>Cliente<input name="customer" required></label>
+<label>Tablilla<input name="plate" required></label>
+<label>Vehículo<input name="vehicle" placeholder="Marca, modelo y año" required></label>
+<label>Teléfono<input name="phone" type="tel"></label>
+<label>Servicio<select name="service"></select></label>
+<label>Entrega estimada<input name="due" type="date"></label>
+<label>Estado<select name="status"></select></label>
+</div>
+<div id="mechanical" class="grid"><label>Millaje<input name="mileage" type="number" min="0"></label><label>Diagnóstico<input name="diagnosis"></label></div>
+<div id="bodywork" class="grid"><label>Paneles y daños<input name="damage"></label><label>Número de reclamación<input name="claim"></label></div>
+<label>Motivo de visita<textarea name="notes" rows="2"></textarea></label>
+<h3>Partidas de cotización</h3>
+<div id="lines"></div>
+<button type="button" class="secondary" id="add-line">Añadir partida</button>
+<p class="total">Total <output id="total"></output></p>
+<div class="actions"><button type="button" class="secondary" id="cancel">Cerrar</button><button type="submit">Guardar orden</button></div>
+<p id="error" role="alert"></p>
+</form>
+</dialog>
+<template id="line"><div class="line">
+<label>Categoría<select data-field="category"></select></label>
+<label>Descripción<input data-field="description" required></label>
+<label>Cantidad / horas<input data-field="quantity" type="number" min="0.01" step="0.01" required value="1"></label>
+<label>Precio unitario<input data-field="price" type="number" min="0" step="0.01" required value="0"></label>
+<button type="button" class="secondary remove" aria-label="Quitar partida">×</button>
+</div></template>
+</body>
+</html>
