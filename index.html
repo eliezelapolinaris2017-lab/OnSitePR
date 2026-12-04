@@ -12,15 +12,55 @@
 <div class="branding"><strong>OnSite<span>PR</span></strong><small id="workshop-name"></small></div>
 <button type="button" class="secondary" id="open-settings">Configuración</button>
 </header>
+<div class="workspace">
+<aside class="module-sidebar">
+<details id="module-panel" open>
+  <summary>Módulos del taller</summary>
+  <nav id="module-nav" aria-label="Módulos del taller">
+    <button type="button" data-view="home" aria-current="page">Inicio</button>
+    <details><summary>Fichas</summary>
+      <button type="button" data-view="records">Clientes y vehículos</button>
+    </details>
+    <details><summary>DVI</summary>
+      <button type="button" data-view="photos">Fotografías por orden</button>
+    </details>
+    <details open><summary>Ventas</summary>
+      <p class="module-divider">Presupuestos</p>
+      <button type="button" data-view="repairs">Reparaciones</button>
+      <button type="button" data-view="parts">Partes</button>
+      <p class="module-divider">Facturas</p>
+      <button type="button" disabled>Reparaciones</button>
+      <button type="button" disabled>Partes</button>
+      <button type="button" data-view="balances">Cuentas por cobrar</button>
+      <button type="button" data-view="payments">Pagos recibidos</button>
+      <button type="button" disabled>Reporte de ganancias</button>
+      <button type="button" disabled>Nota de crédito</button>
+      <button type="button" disabled>Pago a múltiples facturas</button>
+    </details>
+    <details><summary>Compras</summary><button type="button" disabled>Órdenes de compra</button></details>
+    <details><summary>Movimientos</summary><button type="button" disabled>Movimientos de inventario</button></details>
+    <details><summary>Reportes</summary><button type="button" data-view="payments">Pagos recibidos</button><button type="button" data-view="balances">Balances de órdenes</button></details>
+    <details><summary>Maestros</summary><button type="button" id="module-settings">Configuración del taller</button></details>
+  </nav>
+</details>
+</aside>
 <main>
-<section class="intro"><div><h1>Órdenes de trabajo</h1><p>Consulta el estado de los vehículos y prepara sus cotizaciones.</p></div><button id="new">Nueva orden</button></section>
+<section id="order-view">
+<section class="intro"><div><h1 id="order-view-title" tabindex="-1">Órdenes de trabajo</h1></div><button id="new">Nueva orden</button></section>
 <section id="summary" aria-label="Resumen"></section>
 <div class="filters">
 <label>Buscar órdenes<input id="search" type="search" placeholder="Cliente, tablilla, vehículo o referencia"></label>
 <label>Estado<select id="status-filter"></select></label>
 </div>
 <section id="orders" aria-label="Órdenes"></section>
+</section>
+<section id="module-view" hidden aria-labelledby="module-title">
+  <h1 id="module-title" tabindex="-1"></h1>
+  <p id="module-description"></p>
+  <div id="module-results"></div>
+</section>
 </main>
+</div>
 <dialog id="settings" aria-labelledby="settings-title">
 <form id="settings-form">
 <div class="order-header"><h2 id="settings-title">Configuración del taller</h2></div>

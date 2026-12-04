@@ -18,6 +18,7 @@ let editingId = null;
 let activeSection = 'main';
 let photos = [];
 let photoReading = false;
+let activeView = 'home';
 
 function showSection(section) {
   activeSection = section;
@@ -318,8 +319,75 @@ function whatsappQuote(order) {
   return link;
 }
 
+const moduleViews = {
+  records: {
+    title: 'Fichas de clientes y vehículos',
+    description: 'Historial registrado por orden.',
+    rows: (order) => [[order.plate, order.vehicle, order.customer, order.phone].filter(Boolean).join(' · ')],
+  },
+  photos: {
+    title: 'Fotografías por orden',
+    description: 'Abre una orden para revisar las fotos guardadas.',
+    section: 'photos',
+    rows: (order) => order.photos?.length ? [`${order.photos.length} fotos`] : [],
+  },
+  parts: {
+    title: 'Partes cotizadas',
+    description: 'Piezas incluidas en los presupuestos de reparación.',
+    section: 'items',
+    rows: (order) => order.items.filter((item) => item.category === 'Piezas')
+      .map((item) => `${item.description} · ${item.quantity} × ${money(item.priceCents)} · ${money(lineCents(item))}`),
+  },
+  balances: {
+    title: 'Cuentas por cobrar',
+    description: 'Balances pendientes de órdenes con cotización.',
+    section: 'payments',
+    rows: (order) => {
+      const balance = totalCents(order.items) - paidCents(order.payments ?? []);
+      return balance > 0 ? [`Balance pendiente · ${money(balance)}`] : [];
+    },
+  },
+  payments: {
+    title: 'Pagos recibidos',
+    description: 'Abonos y pagos registrados en las órdenes.',
+    section: 'payments',
+    rows: (order) => [...(order.payments ?? [])].sort((a, b) => b.date.localeCompare(a.date))
+      .map((payment) => [payment.date, payment.method, money(payment.amountCents), payment.reference].filter(Boolean).join(' · ')),
+  },
+};
+
+function renderModule(view) {
+  byId('module-title').textContent = view.title;
+  byId('module-description').textContent = view.description;
+  const results = workshop.orders.flatMap((order) => {
+    const rows = view.rows(order);
+    if (!rows.length) return [];
+    const card = document.createElement('article');
+    const list = document.createElement('ul');
+    list.append(...rows.map((row) => element('li', row)));
+    const open = element('button', 'Abrir orden');
+    open.className = 'secondary';
+    open.onclick = () => {
+      openOrder(order);
+      if (view.section) showSection(view.section);
+    };
+    card.append(element('h2', `${order.plate} · ${quoteReference(order)}`), list, open);
+    return [card];
+  });
+  byId('module-results').replaceChildren(...(results.length ? results : [element('p', 'Todavía no hay registros en esta sección.')]));
+}
+
 function render() {
   byId('workshop-name').textContent = workshop.settings.businessName || serviceNames[workshop.mode];
+  const module = moduleViews[activeView];
+  byId('order-view').hidden = Boolean(module);
+  byId('module-view').hidden = !module;
+  if (module) {
+    renderModule(module);
+    return;
+  }
+  byId('order-view-title').textContent = activeView === 'repairs' ? 'Presupuestos de reparación' : 'Órdenes de trabajo';
+  byId('summary').hidden = activeView === 'repairs';
   const now = new Date();
   const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
   const active = workshop.orders.filter((order) => order.status !== 'Entregado');
@@ -335,6 +403,7 @@ function render() {
   }));
   const query = byId('search').value.trim().toLocaleLowerCase('es');
   const matching = workshop.orders.filter((order) => {
+    if (activeView === 'repairs' && !order.items.length) return false;
     const matchesStatus = !statusFilter.value || statusFilter.value === order.status;
     return matchesStatus && [order.customer, order.plate, order.vehicle, quoteReference(order)].some((value) => value.toLocaleLowerCase('es').includes(query));
   });
@@ -390,6 +459,21 @@ byId('payment-methods').append(...paymentMethods.map((method) => {
   return label;
 }));
 byId('open-settings').onclick = openSettings;
+byId('module-settings').onclick = openSettings;
+const modulePanel = byId('module-panel');
+const compactModules = window.matchMedia('(max-width: 820px)');
+modulePanel.open = !compactModules.matches;
+compactModules.addEventListener('change', (event) => { modulePanel.open = !event.matches; });
+byId('module-nav').onclick = (event) => {
+  const button = event.target.closest('button[data-view]');
+  if (!button) return;
+  activeView = button.dataset.view;
+  byId('module-nav').querySelector('[aria-current]')?.removeAttribute('aria-current');
+  button.setAttribute('aria-current', 'page');
+  render();
+  if (compactModules.matches) modulePanel.open = false;
+  (moduleViews[activeView] ? byId('module-title') : byId('order-view-title')).focus();
+};
 byId('close-settings').onclick = () => settingsDialog.close();
 settingsForm.onsubmit = (event) => {
   event.preventDefault();
