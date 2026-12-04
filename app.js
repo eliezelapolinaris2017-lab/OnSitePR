@@ -18,7 +18,14 @@ let editingId = null;
 let activeSection = 'main';
 let photos = [];
 let photoReading = false;
-let activeView = 'home';
+const requestedView = new URLSearchParams(window.location.search).get('modulo');
+const activeView = Array.from(byId('module-nav').querySelectorAll('[data-view]')).find((link) => link.dataset.view === requestedView)?.dataset.view ?? 'home';
+let editingOrder;
+let originalSettings;
+let wallpaperDraft = '';
+let wallpaperPending = false;
+let savingSettings = false;
+let savingOrder = false;
 
 function showSection(section) {
   activeSection = section;
@@ -208,6 +215,7 @@ function addLine(item) {
 }
 
 function openOrder(order) {
+  editingOrder = order;
   editingId = order?.id ?? null;
   form.reset();
   byId('mixed-rate-type').value = 'general';
@@ -227,6 +235,7 @@ function openOrder(order) {
   options(service, modes.map((value) => [value, serviceNames[value]]));
   options(form.elements.status, statuses.map((status) => [status, status]));
   form.elements.status.value = workshop.settings.initialStatus;
+  if (!order) form.elements.entryAt.value = localTimestamp();
   if (order) {
     for (const field of Array.from(form.elements)) {
       if (field.name && field.name in order) field.value = order[field.name];
@@ -377,11 +386,111 @@ function renderModule(view) {
   byId('module-results').replaceChildren(...(results.length ? results : [element('p', 'Todavía no hay registros en esta sección.')]));
 }
 
+function localTimestamp(date = new Date()) {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'America/Puerto_Rico', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(date).replace(' ', 'T');
+}
+
+function bookMovements(orders, { query, from, to, kind }) {
+  return orders.flatMap((order) => {
+    const haystack = [order.plate, order.vehicle, order.customer, order.ownerName, order.vin].filter(Boolean).join(' ').toLocaleLowerCase('es');
+    if (query && !haystack.includes(query)) return [];
+    const movements = [
+      { order, kind: 'entryAt', at: order.entryAt },
+      { order, kind: 'exitAt', at: order.exitAt },
+    ].filter((movement) => movement.at);
+    if (!movements.length) movements.push({ order, kind: 'missing', at: '' });
+    return movements.filter((movement) => {
+      if (kind && kind !== movement.kind) return false;
+      const date = movement.at.slice(0, 10);
+      return (!from || date >= from) && (!to || (date && date <= to));
+    });
+  }).sort((a, b) => b.at.localeCompare(a.at));
+}
+
+function movementCard({ order, kind, at }, printable = false) {
+  const card = document.createElement('article');
+  const heading = kind === 'missing' ? 'Sin movimiento registrado' : kind === 'entryAt' ? 'Entrada' : 'Salida';
+  const details = document.createElement('dl');
+  for (const [label, value] of [
+    ['Orden', quoteReference(order)], ['Número de serie / VIN', order.vin], ['Dueño', order.ownerName],
+    ['Dirección del dueño', order.ownerAddress], ['Condición del vehículo', order.vehicleCondition],
+    ['Labor realizada', order.workPerformed],
+  ]) {
+    const field = document.createElement('div');
+    field.append(element('dt', label), element('dd', value || 'Sin registrar'));
+    details.append(field);
+  }
+  card.append(element('h2', `${heading} · ${order.plate} · ${order.vehicle}`), element('p', at ? at.replace('T', ' · ') : 'Orden previa sin fecha real registrada.'), details);
+  if (!printable) {
+    const button = element('button', 'Abrir registro');
+    button.className = 'secondary';
+    button.onclick = () => { openOrder(order); showSection('vehicleLog'); };
+    card.append(button);
+  }
+  return card;
+}
+
+function bookFilter() {
+  return {
+    query: byId('book-search').value.trim().toLocaleLowerCase('es'),
+    from: byId('book-from').value,
+    to: byId('book-to').value,
+    kind: byId('book-movement').value,
+  };
+}
+
+function renderBook() {
+  const filters = bookFilter();
+  const invalid = filters.from && filters.to && filters.to < filters.from;
+  const records = invalid ? [] : bookMovements(workshop.orders, filters);
+  byId('book-count').textContent = invalid ? 'La fecha final debe ser igual o posterior a la inicial.' : `${records.length} registros`;
+  byId('book-results').replaceChildren(...records.map((record) => movementCard(record)));
+  byId('book-print').disabled = !records.length;
+}
+
+function printBook() {
+  const filters = bookFilter();
+  const book = byId('print-book');
+  book.replaceChildren(
+    element('h1', 'Libro digital de vehículos'),
+    element('p', workshop.settings.businessName || 'OnSitePR'),
+    ...bookMovements(workshop.orders, filters).map((record) => movementCard(record, true)),
+  );
+  document.body.classList.add('printing-book');
+  window.addEventListener('afterprint', () => document.body.classList.remove('printing-book'), { once: true });
+  window.print();
+}
+
+function applyAppearance() {
+  const root = document.documentElement.style;
+  for (const [area, option] of [['header', 'headerColor'], ['card', 'cardColor'], ['modules', 'moduleColor']]) {
+    const value = workshop.settings[option];
+    if (!/^#[a-f0-9]{6}$/i.test(value)) continue;
+    const rgb = value.slice(1).match(/../g).map((pair) => parseInt(pair, 16) / 255);
+    const luminance = rgb.map((channel) => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4)
+      .reduce((sum, channel, index) => sum + channel * [.2126, .7152, .0722][index], 0);
+    root.setProperty(`--${area}-background`, value);
+    root.setProperty(`--${area}-foreground`, luminance > .179 ? '#000000' : '#ffffff');
+  }
+  const wallpaper = workshop.settings.wallpaper;
+  root.setProperty('--wallpaper', /^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(wallpaper) ? `url("${wallpaper}")` : 'none');
+}
+
 function render() {
   byId('workshop-name').textContent = workshop.settings.businessName || serviceNames[workshop.mode];
+  applyAppearance();
   const module = moduleViews[activeView];
-  byId('order-view').hidden = Boolean(module);
+  byId('book-view').hidden = activeView !== 'book';
+  byId('order-view').hidden = Boolean(module) || activeView === 'book' || activeView === 'settings';
   byId('module-view').hidden = !module;
+  if (activeView === 'book') {
+    renderBook();
+    return;
+  }
+  if (activeView === 'settings') return;
   if (module) {
     renderModule(module);
     return;
@@ -436,12 +545,16 @@ function render() {
 
 function openSettings() {
   settingsForm.reset();
+  originalSettings = JSON.stringify([workshop.mode, workshop.settings]);
+  wallpaperDraft = workshop.settings.wallpaper;
+  byId('wallpaper-status').textContent = wallpaperDraft ? 'Fondo JPG configurado.' : '';
+
   byId('settings-error').textContent = '';
   byId('settings-status').textContent = '';
   const fields = settingsForm.elements;
   fields.mode.value = workshop.mode;
   for (const [name, value] of Object.entries(workshop.settings)) {
-    if (fields.namedItem(name) && name !== 'methods') fields.namedItem(name).value = value;
+    if (fields.namedItem(name) && name !== 'methods' && name !== 'wallpaper') fields.namedItem(name).value = value;
   }
   for (const input of byId('payment-methods').querySelectorAll('input')) input.checked = workshop.settings.methods.includes(input.value);
   settingsDialog.showModal();
@@ -459,24 +572,60 @@ byId('payment-methods').append(...paymentMethods.map((method) => {
   return label;
 }));
 byId('open-settings').onclick = openSettings;
-byId('module-settings').onclick = openSettings;
 const modulePanel = byId('module-panel');
 const compactModules = window.matchMedia('(max-width: 820px)');
 modulePanel.open = !compactModules.matches;
 compactModules.addEventListener('change', (event) => { modulePanel.open = !event.matches; });
-byId('module-nav').onclick = (event) => {
-  const button = event.target.closest('button[data-view]');
-  if (!button) return;
-  activeView = button.dataset.view;
-  byId('module-nav').querySelector('[aria-current]')?.removeAttribute('aria-current');
-  button.setAttribute('aria-current', 'page');
-  render();
-  if (compactModules.matches) modulePanel.open = false;
-  (moduleViews[activeView] ? byId('module-title') : byId('order-view-title')).focus();
+for (const link of byId('module-nav').querySelectorAll('[data-view]')) {
+  if (link.dataset.view !== activeView) continue;
+  link.setAttribute('aria-current', 'page');
+  const group = link.closest('details');
+  if (group && group !== modulePanel) group.open = true;
+  break;
+}
+for (const id of ['book-search', 'book-from', 'book-to', 'book-movement']) byId(id).oninput = renderBook;
+byId('book-print').onclick = printBook;
+byId('remove-wallpaper').onclick = () => {
+  wallpaperDraft = '';
+  byId('wallpaper-status').textContent = 'Se quitará el fondo al guardar.';
 };
-byId('close-settings').onclick = () => settingsDialog.close();
-settingsForm.onsubmit = (event) => {
+byId('wallpaper').onchange = async (event) => {
+  const input = event.target;
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return;
+  const status = byId('wallpaper-status');
+  if (file.type !== 'image/jpeg' || file.size > 850_000) {
+    status.textContent = 'Selecciona un JPG de hasta 850 KB.';
+    return;
+  }
+  wallpaperPending = true;
+  input.disabled = true;
+  byId('remove-wallpaper').disabled = true;
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+    const reader = new FileReader();
+    wallpaperDraft = await new Promise((resolve, reject) => {
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    status.textContent = 'JPG listo. Guarda para aplicarlo.';
+  } catch {
+    status.textContent = 'No se pudo leer la imagen JPG.';
+  } finally {
+    bitmap?.close();
+    wallpaperPending = false;
+    input.disabled = false;
+    byId('remove-wallpaper').disabled = false;
+  }
+};
+byId('close-settings').onclick = () => { if (!wallpaperPending && !savingSettings) settingsDialog.close(); };
+settingsDialog.oncancel = (event) => { if (wallpaperPending || savingSettings) event.preventDefault(); };
+settingsForm.onsubmit = async (event) => {
   event.preventDefault();
+  if (wallpaperPending || savingSettings) return;
   const data = new FormData(settingsForm);
   const { mode, ...fields } = Object.fromEntries(Array.from(data, ([key, value]) => [key, value.trim()]));
   const methods = data.getAll('methods');
@@ -484,24 +633,28 @@ settingsForm.onsubmit = (event) => {
     byId('settings-error').textContent = 'Selecciona al menos un método de pago.';
     return;
   }
-  const settings = { ...fields, quotePrefix: fields.quotePrefix.toUpperCase(), methods };
+  const settings = { ...fields, quotePrefix: fields.quotePrefix.toUpperCase(), methods, wallpaper: wallpaperDraft };
+  savingSettings = true;
   try {
-    const next = { ...workshop, mode, settings };
-    workshopStore.save(next);
-    workshop = next;
+    workshop = await workshopStore.update((current) => {
+      if (JSON.stringify([current.mode, current.settings]) !== originalSettings) throw new Error('La configuración cambió en otra pestaña. Vuelve a abrirla.');
+      return { ...current, mode, settings };
+    });
     settingsDialog.close();
     byId('settings-status').textContent = 'Configuración guardada.';
     render();
-  } catch {
-    byId('settings-error').textContent = 'No se pudo guardar la configuración en este navegador.';
+  } catch (error) {
+    byId('settings-error').textContent = error.name === 'QuotaExceededError' ? 'El navegador no tiene espacio para guardar el fondo o la configuración.' : error.message;
+  } finally {
+    savingSettings = false;
   }
 };
 options(statusFilter, [['', 'Todos los estados'], ...statuses.map((status) => [status, status])]);
 statusFilter.onchange = render;
 byId('search').oninput = render;
 byId('new').onclick = () => openOrder();
-byId('cancel').onclick = () => { if (!photoReading) dialog.close(); };
-dialog.oncancel = (event) => { if (photoReading) event.preventDefault(); };
+byId('cancel').onclick = () => { if (!photoReading && !savingOrder) dialog.close(); };
+dialog.oncancel = (event) => { if (photoReading || savingOrder) event.preventDefault(); };
 byId('order-nav').onclick = (event) => {
   const section = event.target.closest('button')?.dataset.section;
   if (section && section !== activeSection) showSection(section);
@@ -523,8 +676,9 @@ byId('add-line').onclick = () => addLine();
 service.onchange = updateService;
 lines.oninput = updateTotal;
 lines.onchange = filterLines;
-form.onsubmit = (event) => {
+form.onsubmit = async (event) => {
   event.preventDefault();
+  if (savingOrder) return;
   if (photoReading) {
     byId('error').textContent = 'Espera a que termine de preparar la foto.';
     return;
@@ -535,8 +689,15 @@ form.onsubmit = (event) => {
     byId('error').textContent = 'Completa el cliente, la tablilla, el vehículo y la descripción de cada partida.';
     return;
   }
+  if (details.status === 'Entregado' && editingOrder?.status !== 'Entregado' && !details.exitAt) details.exitAt = localTimestamp();
+  if (details.exitAt && (!details.entryAt || details.exitAt < details.entryAt)) {
+    showSection('vehicleLog');
+    byId('error').textContent = 'Registra la entrada real antes de la salida. La salida no puede ser anterior a la entrada.';
+    return;
+  }
   const order = {
     ...details,
+    vin: details.vin.toUpperCase(),
     id: editingId ?? crypto.randomUUID(),
     plate: details.plate.toUpperCase(),
     quotePrefix: editingId ? workshop.orders.find((saved) => saved.id === editingId)?.quotePrefix ?? '' : workshop.settings.quotePrefix,
@@ -544,16 +705,24 @@ form.onsubmit = (event) => {
     photos,
     payments: readPayments(),
   };
-  const orders = editingId ? workshop.orders.map((saved) => saved.id === editingId ? order : saved) : [order, ...workshop.orders];
+  savingOrder = true;
   try {
-    const next = { ...workshop, orders };
-    workshopStore.save(next);
-    workshop = next;
+    workshop = await workshopStore.update((current) => {
+      if (editingId && JSON.stringify(current.orders.find((saved) => saved.id === editingId)) !== JSON.stringify(editingOrder)) {
+        throw new Error('Esta orden cambió en otra pestaña. Vuelve a abrirla para ver los cambios.');
+      }
+      const orders = editingId ? current.orders.map((saved) => saved.id === editingId ? order : saved) : [order, ...current.orders];
+      return { ...current, orders };
+    });
     dialog.close();
     render();
-  } catch {
-    byId('error').textContent = 'No se pudo guardar la orden en este navegador.';
+  } catch (error) {
+    byId('error').textContent = error.name === 'QuotaExceededError' ? 'El navegador no tiene espacio para guardar la orden.' : error.message;
+  } finally {
+    savingOrder = false;
   }
 };
 
+workshopStore.subscribe((current) => { workshop = current; render(); });
 render();
+if (activeView === 'settings') openSettings();

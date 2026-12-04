@@ -17,30 +17,31 @@
 <details id="module-panel" open>
   <summary>Módulos del taller</summary>
   <nav id="module-nav" aria-label="Módulos del taller">
-    <button type="button" data-view="home" aria-current="page">Inicio</button>
+    <a href="?modulo=home" target="_blank" rel="noopener" data-view="home">Inicio</a>
+    <a href="?modulo=book" target="_blank" rel="noopener" data-view="book">Libro digital de vehículos</a>
     <details><summary>Fichas</summary>
-      <button type="button" data-view="records">Clientes y vehículos</button>
+      <a href="?modulo=records" target="_blank" rel="noopener" data-view="records">Clientes y vehículos</a>
     </details>
     <details><summary>DVI</summary>
-      <button type="button" data-view="photos">Fotografías por orden</button>
+      <a href="?modulo=photos" target="_blank" rel="noopener" data-view="photos">Fotografías por orden</a>
     </details>
     <details open><summary>Ventas</summary>
       <p class="module-divider">Presupuestos</p>
-      <button type="button" data-view="repairs">Reparaciones</button>
-      <button type="button" data-view="parts">Partes</button>
+      <a href="?modulo=repairs" target="_blank" rel="noopener" data-view="repairs">Reparaciones</a>
+      <a href="?modulo=parts" target="_blank" rel="noopener" data-view="parts">Partes</a>
       <p class="module-divider">Facturas</p>
       <button type="button" disabled>Reparaciones</button>
       <button type="button" disabled>Partes</button>
-      <button type="button" data-view="balances">Cuentas por cobrar</button>
-      <button type="button" data-view="payments">Pagos recibidos</button>
+      <a href="?modulo=balances" target="_blank" rel="noopener" data-view="balances">Cuentas por cobrar</a>
+      <a href="?modulo=payments" target="_blank" rel="noopener" data-view="payments">Pagos recibidos</a>
       <button type="button" disabled>Reporte de ganancias</button>
       <button type="button" disabled>Nota de crédito</button>
       <button type="button" disabled>Pago a múltiples facturas</button>
     </details>
     <details><summary>Compras</summary><button type="button" disabled>Órdenes de compra</button></details>
     <details><summary>Movimientos</summary><button type="button" disabled>Movimientos de inventario</button></details>
-    <details><summary>Reportes</summary><button type="button" data-view="payments">Pagos recibidos</button><button type="button" data-view="balances">Balances de órdenes</button></details>
-    <details><summary>Maestros</summary><button type="button" id="module-settings">Configuración del taller</button></details>
+    <details><summary>Reportes</summary><a href="?modulo=payments" target="_blank" rel="noopener" data-view="payments">Pagos recibidos</a><a href="?modulo=balances" target="_blank" rel="noopener" data-view="balances">Balances de órdenes</a></details>
+    <details><summary>Maestros</summary><a href="?modulo=settings" target="_blank" rel="noopener" data-view="settings">Configuración del taller</a></details>
   </nav>
 </details>
 </aside>
@@ -58,6 +59,17 @@
   <h1 id="module-title" tabindex="-1"></h1>
   <p id="module-description"></p>
   <div id="module-results"></div>
+</section>
+<section id="book-view" hidden aria-labelledby="book-title">
+  <div class="intro"><h1 id="book-title">Libro digital de vehículos</h1><button id="book-print" type="button">Imprimir libro</button></div>
+  <div class="grid book-filters">
+    <label>Buscar<input id="book-search" type="search" placeholder="Dueño, vehículo, tablilla o VIN"></label>
+    <label>Desde<input id="book-from" type="date"></label>
+    <label>Hasta<input id="book-to" type="date"></label>
+    <label>Movimiento<select id="book-movement"><option value="">Entradas y salidas</option><option value="entryAt">Entradas</option><option value="exitAt">Salidas</option><option value="missing">Sin movimiento registrado</option></select></label>
+  </div>
+  <p id="book-count" role="status"></p>
+  <div id="book-results"></div>
 </section>
 </main>
 </div>
@@ -91,6 +103,16 @@
 </div>
 </section>
 <section class="order-section">
+<h3>Apariencia</h3>
+<div class="grid">
+  <label>Color del encabezado<input name="headerColor" type="color"></label>
+  <label>Color de tarjetas<input name="cardColor" type="color"></label>
+  <label>Color del panel de módulos<input name="moduleColor" type="color"></label>
+  <label>Fondo JPG<input id="wallpaper" type="file" accept="image/jpeg,.jpg,.jpeg"></label>
+</div>
+<div class="line-actions"><button type="button" class="secondary" id="remove-wallpaper">Quitar fondo</button><span id="wallpaper-status" role="status"></span></div>
+</section>
+<section class="order-section">
 <h3>Métodos de pago</h3>
 <p>Selecciona los métodos disponibles para pagos nuevos.</p>
 <div id="payment-methods" class="grid"></div>
@@ -108,6 +130,7 @@
 </div>
 <nav id="order-nav" aria-label="Secciones de la orden">
 <button type="button" data-section="main" aria-pressed="true">Principal</button>
+<button type="button" data-section="vehicleLog" aria-pressed="false">Entrada y salida</button>
 <button type="button" data-section="details" aria-pressed="false">Detalles</button>
 <button type="button" data-section="items" aria-pressed="false">Partidas</button>
 <button type="button" data-section="photos" aria-pressed="false">Fotografías</button>
@@ -124,6 +147,18 @@
 <label>Hora de entrega estimada<input name="dueTime" type="time"></label>
 <label>Estado<select name="status"></select></label>
 </div>
+</section>
+<section class="order-section" data-panel="vehicleLog" hidden>
+<h3>Libro digital de vehículos</h3>
+<div class="grid">
+  <label>Número de serie / VIN<input name="vin" maxlength="30"></label>
+  <label>Nombre del dueño<input name="ownerName" maxlength="150"></label>
+  <label>Dirección del dueño<input name="ownerAddress" maxlength="300"></label>
+  <label>Entrada real<input name="entryAt" type="datetime-local"></label>
+  <label>Salida real<input name="exitAt" type="datetime-local"></label>
+</div>
+<label>Condición del vehículo al recibirlo y condición previa al accidente, si aplica<textarea name="vehicleCondition" rows="3" maxlength="2000"></textarea></label>
+<label>Labor realizada<textarea name="workPerformed" rows="3" maxlength="2000"></textarea></label>
 </section>
 <section class="order-section" data-panel="details" hidden>
 <div id="mechanical" class="grid"><label>Millaje<input name="mileage" type="number" min="0"></label><label>Diagnóstico<input name="diagnosis"></label></div>
@@ -155,6 +190,7 @@
 <p id="error" role="alert"></p>
 </form>
 </dialog>
+<section id="print-book" aria-label="Libro digital para imprimir"></section>
 <section id="print-quote" aria-label="Cotización para imprimir">
   <div class="quote-header">
     <div>

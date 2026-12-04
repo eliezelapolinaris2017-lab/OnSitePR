@@ -12,6 +12,10 @@ const defaults = {
   bodyRate: '',
   quotePrefix: '',
   quoteNote: '',
+  headerColor: '#fffefa',
+  cardColor: '#fffefa',
+  moduleColor: '#fffefa',
+  wallpaper: '',
   methods: paymentMethods,
 };
 
@@ -21,7 +25,17 @@ export const workshopStore = {
     const workshop = saved ? JSON.parse(saved) : { mode: 'general', orders: [] };
     return { ...workshop, settings: { ...defaults, ...workshop.settings } };
   },
-  save(workshop) {
-    localStorage.setItem(storageKey, JSON.stringify(workshop));
+  async update(change) {
+    const commit = () => {
+      const next = change(workshopStore.load());
+      localStorage.setItem(storageKey, JSON.stringify(next));
+      return next;
+    };
+    return navigator.locks ? navigator.locks.request(storageKey, commit) : commit();
+  },
+  subscribe(onChange) {
+    window.addEventListener('storage', (event) => {
+      if (event.key === storageKey) onChange(workshopStore.load());
+    });
   },
 };

@@ -96,10 +96,10 @@ form { display: grid; gap: .8rem; }
 #module-panel > summary { padding: .8rem 1rem; font-size: 1.12rem; }
 #module-nav { display: grid; gap: .2rem; padding: .15rem .65rem .75rem; }
 #module-nav details { border-top: 1px solid var(--border); }
-#module-nav button { display: block; width: 100%; border: 0; border-radius: .4rem; text-align: left; background: transparent; color: var(--ink); font-size: 1rem; font-weight: 550; }
-#module-nav details button { padding-left: 1.25rem; }
-#module-nav button:hover:not(:disabled) { background: var(--surface-muted); }
-#module-nav button[aria-current="page"] { color: var(--accent); background: var(--selected); }
+#module-nav :is(button, a) { display: block; width: 100%; border: 0; border-radius: .4rem; text-align: left; background: transparent; color: var(--ink); font-size: 1rem; font-weight: 550; padding: .55rem .75rem; min-height: 44px; text-decoration: none; }
+#module-nav details :is(button, a) { padding-left: 1.25rem; }
+#module-nav :is(button, a):hover:not(:disabled) { background: var(--surface-muted); }
+#module-nav [aria-current="page"] { color: var(--accent); background: var(--selected); }
 #module-nav button:disabled { color: var(--muted); cursor: default; }
 .module-divider { color: var(--accent); padding: .4rem .7rem 0; margin: 0; font-size: .82rem; font-weight: 700; text-transform: uppercase; }
 #module-results { display: grid; gap: .7rem; margin-top: 1rem; }
@@ -117,10 +117,44 @@ form { display: grid; gap: .8rem; }
   .line, .payment-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+body {
+  background-image: var(--wallpaper, none);
+  background-position: center;
+  background-size: cover;
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+body > header { background: var(--header-background, var(--surface)); color: var(--header-foreground, var(--ink)); }
+body > header :is(strong span, small) { color: inherit; }
+article { background: var(--card-background, var(--surface)); color: var(--card-foreground, var(--ink)); }
+article p, article small { color: inherit; }
+#summary article { background: var(--card-background, var(--selected)); color: var(--card-foreground, var(--accent)); }
+#summary strong, .card-actions a { color: inherit; }
+.module-sidebar { background: var(--modules-background, var(--surface)); color: var(--modules-foreground, var(--ink)); }
+#module-nav a, #module-nav button { color: inherit; }
+#module-nav [aria-current="page"] { color: var(--accent); }
+#module-nav :is(button, a):hover:not(:disabled) { color: var(--ink); }
+#module-nav button:disabled { color: inherit; opacity: .65; }
+.module-divider { color: inherit; }
+.workspace main { padding: 1rem; border-radius: .85rem; background: var(--canvas); }
+input[type="color"] { padding: .3rem; }
+.book-filters { margin: 1rem 0; }
+#book-results { display: grid; gap: .75rem; }
+#book-results dl, #print-book dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: .55rem 1rem; }
+#book-results dt, #print-book dt { font-weight: 700; }
+#book-results dd, #print-book dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+#print-book { display: none; }
+@media print {
+  body.printing-book { background: white; color: #172638; }
+  body.printing-book > :not(#print-book) { display: none !important; }
+  body.printing-book #print-book { display: block; }
+  #print-book article { background: white; color: #172638; padding: 10pt 0; border: 0; border-top: 1pt solid #aebec9; border-radius: 0; break-inside: avoid; }
+  #print-book h2 { font-size: 12pt; }
+}
 @page quote-sheet { size: letter; margin: .62in; }
 
 @media print {
-  body.printing-quote { color: #172638; background: white; color-scheme: light; }
+  body.printing-quote { background-image: none; color: #172638; background: white; color-scheme: light; }
   body.printing-quote > :not(#print-quote) { display: none !important; }
   body.printing-quote #print-quote { display: block; }
   #print-quote { page: quote-sheet; font: 10pt/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
