@@ -45,3 +45,19 @@ form { display: grid; gap: .8rem; }
   #print-quote th, #print-quote td { text-align: left; padding: .45rem; border-bottom: 1px solid #aaa; }
   #print-quote tr { break-inside: avoid; }
 }
+
+.order-header { padding: .9rem 1rem; background: #1b2e40; border-radius: .65rem; }
+.order-header :last-child { margin-bottom: 0; }
+#order-nav { display: flex; gap: .35rem; overflow-x: auto; padding-bottom: .3rem; }
+#order-nav button { background: transparent; color: #edf4fa; white-space: nowrap; }
+#order-nav button[aria-pressed="true"] { background: #6ee7c5; color: #09241e; }
+.order-section { display: grid; align-content: start; gap: .75rem; padding: .9rem; border: 1px solid #304052; border-radius: .65rem; min-height: 9rem; }
+.order-section > button { justify-self: start; }
+.order-totals { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .55rem 1.25rem; padding: .8rem; background: #0b141e; border-radius: .65rem; }
+.order-totals p { display: grid; margin: 0; }
+.order-totals output { font-weight: 700; }
+.payment-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: .6rem; align-items: end; margin-bottom: .65rem; }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .7rem; }
+.photo-grid figure { margin: 0; max-width: 240px; }
+.photo-grid img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: .5rem; margin-bottom: .4rem; }
+@media (max-width: 580px) { .payment-row { grid-template-columns: 1fr 1fr; } }

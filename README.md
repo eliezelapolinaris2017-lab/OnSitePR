@@ -1,4 +1,4 @@
-# Doctor Car Pro
+# OnSitePR · Taller
 
 Prototipo para talleres de mecánica general y hojalatería y pintura. Incluye recepción, seguimiento y cotización por orden.
 
@@ -10,4 +10,6 @@ Selecciona el modo del taller en el encabezado. En el modo Ambos, selecciona el 
 
 Desde una orden con partidas guardadas puedes imprimir la cotización, guardarla como PDF desde el diálogo de impresión o abrir un borrador en WhatsApp. El listado permite combinar la búsqueda con el filtro de estados.
 
-Los datos de esta etapa se guardan en el navegador. Usa datos de prueba. La integración futura con Supabase deberá incorporar inicio de sesión y aislamiento de datos por taller. El acceso al almacenamiento está en `storage.js`.
+El expediente integra detalles técnicos, partidas por categoría, entrega estimada, fotos y pagos registrados. El balance se calcula restando los pagos del total de la cotización. Los pagos se anotan manualmente.
+
+Los datos y las fotos se guardan en el navegador. Usa datos de prueba. La integración futura con Supabase deberá incorporar inicio de sesión y aislamiento de datos por taller. El acceso al almacenamiento está en `storage.js`.

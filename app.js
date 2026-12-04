@@ -13,6 +13,17 @@ const statusFilter = byId('status-filter');
 const service = form.elements.service;
 let workshop = workshopStore.load();
 let editingId = null;
+let activeSection = 'main';
+let photos = [];
+let photoReading = false;
+
+function showSection(section) {
+  activeSection = section;
+  for (const panel of form.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== section;
+  for (const button of byId('order-nav').querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.section === section));
+  }
+}
 
 function options(select, values) {
   select.replaceChildren(...values.map(([value, label]) => new Option(label, value)));
@@ -31,6 +42,12 @@ function updateService() {
     options(select, categories.map((category) => [category, category]));
     if (selected) select.value = selected;
   }
+  const filter = byId('category-filter');
+  const previous = filter.value;
+  const categories = [...new Set([...availableCategories(), ...readLines().map((item) => item.category)])];
+  options(filter, [['', 'Todas'], ...categories.map((category) => [category, category])]);
+  if (categories.includes(previous)) filter.value = previous;
+  filterLines();
 }
 
 function readLines() {
@@ -57,8 +74,97 @@ function money(cents) {
   return currency.format(cents / 100);
 }
 
+function filterLines() {
+  const category = byId('category-filter').value;
+  for (const row of lines.children) row.hidden = Boolean(category && row.querySelector('select').value !== category);
+}
+
+function readPayments() {
+  return Array.from(byId('payments').children, (row) => {
+    const fields = Object.fromEntries(Array.from(row.querySelectorAll('[data-payment]'), (input) => [input.dataset.payment, input.value]));
+    return { date: fields.date, method: fields.method, amountCents: Math.round(Number(fields.amount) * 100), reference: fields.reference.trim() };
+  });
+}
+
+function paidCents(payments) {
+  return payments.reduce((sum, payment) => sum + payment.amountCents, 0);
+}
+
 function updateTotal() {
-  byId('total').value = money(totalCents(readLines()));
+  const total = totalCents(readLines());
+  const paid = paidCents(readPayments());
+  byId('total').value = money(total);
+  byId('paid').value = money(paid);
+  byId('balance').value = money(total - paid);
+}
+
+function addPayment(payment) {
+  const row = byId('payment').content.firstElementChild.cloneNode(true);
+  byId('payments').append(row);
+  if (payment) {
+    for (const input of row.querySelectorAll('[data-payment]')) {
+      input.value = input.dataset.payment === 'amount' ? payment.amountCents / 100 : payment[input.dataset.payment];
+    }
+  }
+  row.querySelector('button').onclick = () => {
+    row.remove();
+    updateTotal();
+  };
+  updateTotal();
+}
+
+function renderPhotos() {
+  byId('photos').replaceChildren(...photos.map((photo, index) => {
+    const figure = document.createElement('figure');
+    const img = document.createElement('img');
+    img.src = photo;
+    img.alt = `Foto del vehículo ${index + 1}`;
+    const remove = element('button', 'Quitar foto');
+    remove.type = 'button';
+    remove.className = 'secondary';
+    remove.onclick = () => {
+      photos.splice(index, 1);
+      renderPhotos();
+    };
+    figure.append(img, remove);
+    return figure;
+  }));
+}
+
+async function addPhoto(input) {
+  const file = input.files[0];
+  input.value = '';
+  if (!file || photoReading) return;
+  const status = byId('photo-status');
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 12 * 1024 * 1024) {
+    status.textContent = 'Selecciona una foto JPEG, PNG o WebP de hasta 12 MB.';
+    return;
+  }
+  photoReading = true;
+  input.disabled = true;
+  status.textContent = 'Preparando foto...';
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const ratio = Math.min(1, 1200 / Math.max(img.width, img.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.width * ratio));
+    canvas.height = Math.max(1, Math.round(img.height * ratio));
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    if (dialog.open) {
+      photos.push(canvas.toDataURL('image/jpeg', .7));
+      renderPhotos();
+      status.textContent = 'Foto añadida. Guarda la orden para conservarla.';
+    }
+  } catch {
+    status.textContent = 'No se pudo abrir la foto.';
+  } finally {
+    URL.revokeObjectURL(url);
+    photoReading = false;
+    input.disabled = false;
+  }
 }
 
 function addLine(item) {
@@ -77,6 +183,8 @@ function addLine(item) {
     row.remove();
     updateTotal();
   };
+  byId('category-filter').value = '';
+  filterLines();
   updateTotal();
 }
 
@@ -84,6 +192,14 @@ function openOrder(order) {
   editingId = order?.id ?? null;
   form.reset();
   lines.replaceChildren();
+  byId('payments').replaceChildren();
+  photos = [...(order?.photos ?? [])];
+  renderPhotos();
+  byId('photo-status').textContent = '';
+  byId('category-filter').value = '';
+  byId('order-vehicle').hidden = !order;
+  byId('order-vehicle').textContent = order ? [order.plate, order.vehicle].join(' · ') : '';
+  showSection('main');
   byId('error').textContent = '';
   byId('editor-title').textContent = order ? 'Editar orden' : 'Nueva orden';
   const modes = workshop.mode === 'both' ? Object.keys(serviceNames) : [workshop.mode];
@@ -95,6 +211,7 @@ function openOrder(order) {
       if (field.name && field.name in order) field.value = order[field.name];
     }
     order.items.forEach(addLine);
+    (order.payments ?? []).forEach(addPayment);
   }
   updateService();
   updateTotal();
@@ -204,7 +321,8 @@ function render() {
       element('h2', order.plate),
       element('p', [order.vehicle, order.customer].join(' · ')),
       element('p', [serviceNames[order.service], order.status].join(' · ')),
-      element('p', money(totalCents(order.items))),
+      element('p', `Cotización: ${money(totalCents(order.items))} · Balance: ${money(totalCents(order.items) - paidCents(order.payments ?? []))}`),
+      ...(order.due ? [element('p', `Entrega: ${[order.due, order.dueTime].filter(Boolean).join(' · ')}`)] : []),
       actions,
     );
     return card;
@@ -226,19 +344,49 @@ options(statusFilter, [['', 'Todos los estados'], ...statuses.map((status) => [s
 statusFilter.onchange = render;
 byId('search').oninput = render;
 byId('new').onclick = () => openOrder();
-byId('cancel').onclick = () => dialog.close();
+byId('cancel').onclick = () => { if (!photoReading) dialog.close(); };
+dialog.oncancel = (event) => { if (photoReading) event.preventDefault(); };
+byId('order-nav').onclick = (event) => {
+  const section = event.target.closest('button')?.dataset.section;
+  if (section && section !== activeSection) showSection(section);
+};
+byId('category-filter').onchange = filterLines;
+byId('add-payment').onclick = () => addPayment();
+byId('payments').oninput = updateTotal;
+byId('photo-input').onchange = (event) => { void addPhoto(event.target); };
+form.addEventListener('invalid', (event) => {
+  const section = event.target.closest('[data-panel]')?.dataset.panel;
+  if (!section) return;
+  if (section === 'items') {
+    byId('category-filter').value = '';
+    filterLines();
+  }
+  if (form.querySelector(':invalid:not(form)') === event.target) showSection(section);
+}, true);
 byId('add-line').onclick = () => addLine();
 service.onchange = updateService;
 lines.oninput = updateTotal;
+lines.onchange = filterLines;
 form.onsubmit = (event) => {
   event.preventDefault();
+  if (photoReading) {
+    byId('error').textContent = 'Espera a que termine de preparar la foto.';
+    return;
+  }
   const details = Object.fromEntries(Array.from(new FormData(form), ([key, value]) => [key, value.trim()]));
   const items = readLines();
   if (![details.customer, details.plate, details.vehicle, ...items.map((item) => item.description)].every(Boolean)) {
     byId('error').textContent = 'Completa el cliente, la tablilla, el vehículo y la descripción de cada partida.';
     return;
   }
-  const order = { ...details, id: editingId ?? crypto.randomUUID(), plate: details.plate.toUpperCase(), items };
+  const order = {
+    ...details,
+    id: editingId ?? crypto.randomUUID(),
+    plate: details.plate.toUpperCase(),
+    items,
+    photos,
+    payments: readPayments(),
+  };
   const orders = editingId ? workshop.orders.map((saved) => saved.id === editingId ? order : saved) : [order, ...workshop.orders];
   try {
     const next = { ...workshop, orders };
