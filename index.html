@@ -8,16 +8,58 @@
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<header><strong>OnSite<span>PR</span></strong><label>Modo del taller<select id="mode"><option value="general">Mecánica general</option><option value="body">Hojalatería y pintura</option><option value="both">Ambos</option></select></label></header>
+<header>
+<div class="branding"><strong>OnSite<span>PR</span></strong><small id="workshop-name"></small></div>
+<button type="button" class="secondary" id="open-settings">Configuración</button>
+</header>
 <main>
 <section class="intro"><div><h1>Órdenes de trabajo</h1><p>Consulta el estado de los vehículos y prepara sus cotizaciones.</p></div><button id="new">Nueva orden</button></section>
 <section id="summary" aria-label="Resumen"></section>
 <div class="filters">
-<label>Buscar órdenes<input id="search" type="search" placeholder="Cliente, tablilla o vehículo"></label>
+<label>Buscar órdenes<input id="search" type="search" placeholder="Cliente, tablilla, vehículo o referencia"></label>
 <label>Estado<select id="status-filter"></select></label>
 </div>
 <section id="orders" aria-label="Órdenes"></section>
 </main>
+<dialog id="settings" aria-labelledby="settings-title">
+<form id="settings-form">
+<div class="order-header"><h2 id="settings-title">Configuración del taller</h2></div>
+<section class="order-section">
+<h3>Perfil del taller</h3>
+<div class="grid">
+<label>Nombre comercial<input name="businessName" maxlength="100" autocomplete="organization"></label>
+<label>Teléfono<input name="businessPhone" type="tel" maxlength="40" autocomplete="tel"></label>
+<label>Correo electrónico<input name="businessEmail" type="email" maxlength="120" autocomplete="email"></label>
+<label>Dirección<input name="businessAddress" maxlength="180" autocomplete="street-address"></label>
+</div>
+</section>
+<section class="order-section">
+<h3>Órdenes y mano de obra</h3>
+<div class="grid">
+<label>Modo del taller<select name="mode"></select></label>
+<label>Estado inicial<select name="initialStatus"></select></label>
+<label>Tarifa mecánica por hora ($)<input name="generalRate" type="number" min="0" max="100000" step="0.01"></label>
+<label>Tarifa de hojalatería por hora ($)<input name="bodyRate" type="number" min="0" max="100000" step="0.01"></label>
+</div>
+<p>La tarifa precarga las partidas nuevas de mano de obra. En órdenes mixtas, la escoges al añadir la partida.</p>
+</section>
+<section class="order-section">
+<h3>Cotizaciones</h3>
+<div class="grid">
+<label>Prefijo de referencia<input name="quotePrefix" placeholder="Ej. TALLER" maxlength="12" pattern="[A-Za-z0-9]+" title="Usa letras o números"></label>
+<label>Nota para el cliente<textarea name="quoteNote" maxlength="400" rows="3" placeholder="Condiciones o instrucciones para autorizar"></textarea></label>
+</div>
+</section>
+<section class="order-section">
+<h3>Métodos de pago</h3>
+<p>Selecciona los métodos disponibles para pagos nuevos.</p>
+<div id="payment-methods" class="grid"></div>
+</section>
+<div class="actions"><button type="button" class="secondary" id="close-settings">Cancelar</button><button type="submit">Guardar configuración</button></div>
+<p id="settings-error" role="alert"></p>
+</form>
+</dialog>
+<p id="settings-status" class="settings-status" role="status"></p>
 <dialog id="editor">
 <form id="form">
 <div class="order-header">
@@ -52,7 +94,7 @@
 <h3>Partidas de cotización</h3>
 <label>Mostrar categoría<select id="category-filter"></select></label>
 <div id="lines"></div>
-<button type="button" class="secondary" id="add-line">Añadir partida</button>
+<div class="line-actions"><button type="button" class="secondary" id="add-line">Añadir partida</button><label id="mixed-rate" hidden>Tarifa para la próxima partida de mano de obra<select id="mixed-rate-type"><option value="general">Mecánica</option><option value="body">Hojalatería</option></select></label></div>
 </section>
 <section class="order-section" data-panel="photos" hidden>
 <label>Añadir fotografía<input id="photo-input" type="file" accept="image/jpeg,image/png,image/webp"></label>
@@ -83,7 +125,7 @@
 </div></template>
 <template id="payment"><div class="payment-row">
 <label>Fecha<input data-payment="date" type="date" required></label>
-<label>Método<select data-payment="method"><option>Efectivo</option><option>ATH Móvil</option><option>Tarjeta</option><option>Transferencia</option><option>Cheque</option><option>Otro</option></select></label>
+<label>Método<select data-payment="method"></select></label>
 <label>Monto<input data-payment="amount" type="number" min="0.01" step="0.01" required></label>
 <label>Referencia<input data-payment="reference"></label>
 <button type="button" class="secondary remove" aria-label="Quitar pago">×</button>

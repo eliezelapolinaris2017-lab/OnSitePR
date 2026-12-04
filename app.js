@@ -1,11 +1,13 @@
-import { workshopStore } from './storage.js';
+import { paymentMethods, workshopStore } from './storage.js';
 
 const serviceNames = { general: 'Mecánica general', body: 'Hojalatería y pintura', both: 'Ambos' };
 const statuses = ['Recibido', 'Esperando autorización', 'Autorizado', 'En reparación', 'Esperando piezas', 'Listo para entrega', 'Entregado'];
 const commonCategories = ['Mano de obra', 'Piezas', 'Insumos', 'Trabajo externo'];
 const currency = new Intl.NumberFormat('es-PR', { style: 'currency', currency: 'USD' });
 const byId = (id) => document.getElementById(id);
-const mode = byId('mode');
+const settingsDialog = byId('settings');
+const settingsForm = byId('settings-form');
+const initialStatuses = statuses.slice(0, 4);
 const dialog = byId('editor');
 const form = byId('form');
 const lines = byId('lines');
@@ -36,6 +38,7 @@ function availableCategories() {
 function updateService() {
   byId('mechanical').hidden = service.value === 'body';
   byId('bodywork').hidden = service.value === 'general';
+  byId('mixed-rate').hidden = service.value !== 'both';
   for (const select of lines.querySelectorAll('select')) {
     const selected = select.value;
     const categories = [...new Set([...availableCategories(), selected].filter(Boolean))];
@@ -101,6 +104,9 @@ function updateTotal() {
 function addPayment(payment) {
   const row = byId('payment').content.firstElementChild.cloneNode(true);
   byId('payments').append(row);
+  const methods = [...workshop.settings.methods];
+  if (payment && !methods.includes(payment.method)) methods.push(payment.method);
+  options(row.querySelector('select'), methods.map((method) => [method, method]));
   if (payment) {
     for (const input of row.querySelectorAll('[data-payment]')) {
       input.value = input.dataset.payment === 'amount' ? payment.amountCents / 100 : payment[input.dataset.payment];
@@ -178,6 +184,18 @@ function addLine(item) {
     row.querySelector('[data-field="description"]').value = item.description;
     row.querySelector('[data-field="quantity"]').value = item.quantity;
     row.querySelector('[data-field="price"]').value = item.priceCents / 100;
+  } else {
+    const price = row.querySelector('[data-field="price"]');
+    const category = row.querySelector('select');
+    const applyRate = () => {
+      const rateType = service.value === 'both' ? byId('mixed-rate-type').value : service.value;
+      const rate = workshop.settings[rateType === 'body' ? 'bodyRate' : 'generalRate'];
+      price.value = category.value === 'Mano de obra' && rate !== '' ? rate : '0';
+      updateTotal();
+    };
+    category.addEventListener('change', applyRate);
+    price.addEventListener('input', () => category.removeEventListener('change', applyRate), { once: true });
+    applyRate();
   }
   row.querySelector('.remove').onclick = () => {
     row.remove();
@@ -191,6 +209,7 @@ function addLine(item) {
 function openOrder(order) {
   editingId = order?.id ?? null;
   form.reset();
+  byId('mixed-rate-type').value = 'general';
   lines.replaceChildren();
   byId('payments').replaceChildren();
   photos = [...(order?.photos ?? [])];
@@ -206,6 +225,7 @@ function openOrder(order) {
   if (order && !modes.includes(order.service)) modes.push(order.service);
   options(service, modes.map((value) => [value, serviceNames[value]]));
   options(form.elements.status, statuses.map((status) => [status, status]));
+  form.elements.status.value = workshop.settings.initialStatus;
   if (order) {
     for (const field of Array.from(form.elements)) {
       if (field.name && field.name in order) field.value = order[field.name];
@@ -225,7 +245,8 @@ function element(tag, value) {
 }
 
 function quoteReference(order) {
-  return order.id.slice(0, 8).toUpperCase();
+  const code = order.id.slice(0, 8).toUpperCase();
+  return order.quotePrefix ? `${order.quotePrefix}-${code}` : code;
 }
 
 function printQuote(order) {
@@ -247,13 +268,18 @@ function printQuote(order) {
       element('td', money(lineCents(item))),
     );
   }
+  const { businessName, businessPhone, businessEmail, businessAddress, quoteNote } = workshop.settings;
+  const contact = [businessPhone, businessEmail, businessAddress].filter(Boolean).join(' · ');
   print.replaceChildren(
+    element('h2', businessName || 'OnSitePR'),
+    ...(contact ? [element('p', contact)] : []),
     element('h1', `Cotización ${quoteReference(order)}`),
     element('p', order.customer),
     element('p', [order.vehicle, order.plate].join(' · ')),
     element('p', serviceNames[order.service]),
     table,
     element('strong', `Total cotizado ${money(totalCents(order.items))}`),
+    ...(quoteNote ? [element('p', quoteNote)] : []),
   );
   document.body.classList.add('printing-quote');
   window.addEventListener('afterprint', () => document.body.classList.remove('printing-quote'), { once: true });
@@ -265,13 +291,14 @@ function whatsappQuote(order) {
   const recipient = order.phone.startsWith('+') || digits.length === 11
     ? digits
     : digits.length === 10 ? `1${digits}` : '';
+  const { businessName, quoteNote } = workshop.settings;
   const message = [
-    `Hola, ${order.customer}. Te compartimos la cotización ${quoteReference(order)} para tu ${order.vehicle} (${order.plate}).`,
+    `Hola, ${order.customer}. ${businessName ? businessName + ' te comparte' : 'Te compartimos'} la cotización ${quoteReference(order)} para tu ${order.vehicle} (${order.plate}).`,
     '',
     ...order.items.map((item) => `• ${item.description} — ${money(lineCents(item))}`),
     '',
     `Total cotizado: ${money(totalCents(order.items))}`,
-    'Déjanos saber si autorizas el trabajo.',
+    quoteNote || 'Déjanos saber si autorizas el trabajo.',
   ].join('\n');
   const url = new URL('https://wa.me/');
   if (/^[1-9]\d{6,14}$/.test(recipient)) url.pathname = recipient;
@@ -284,7 +311,7 @@ function whatsappQuote(order) {
 }
 
 function render() {
-  mode.value = workshop.mode;
+  byId('workshop-name').textContent = workshop.settings.businessName || serviceNames[workshop.mode];
   const now = new Date();
   const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
   const active = workshop.orders.filter((order) => order.status !== 'Entregado');
@@ -301,7 +328,7 @@ function render() {
   const query = byId('search').value.trim().toLocaleLowerCase('es');
   const matching = workshop.orders.filter((order) => {
     const matchesStatus = !statusFilter.value || statusFilter.value === order.status;
-    return matchesStatus && [order.customer, order.plate, order.vehicle].some((value) => value.toLocaleLowerCase('es').includes(query));
+    return matchesStatus && [order.customer, order.plate, order.vehicle, quoteReference(order)].some((value) => value.toLocaleLowerCase('es').includes(query));
   });
   byId('orders').replaceChildren(...matching.map((order) => {
     const card = document.createElement('article');
@@ -320,7 +347,7 @@ function render() {
     card.append(
       element('h2', order.plate),
       element('p', [order.vehicle, order.customer].join(' · ')),
-      element('p', [serviceNames[order.service], order.status].join(' · ')),
+      element('p', [quoteReference(order), serviceNames[order.service], order.status].join(' · ')),
       element('p', `Cotización: ${money(totalCents(order.items))} · Balance: ${money(totalCents(order.items) - paidCents(order.payments ?? []))}`),
       ...(order.due ? [element('p', `Entrega: ${[order.due, order.dueTime].filter(Boolean).join(' · ')}`)] : []),
       actions,
@@ -330,14 +357,51 @@ function render() {
   if (!matching.length) byId('orders').append(element('p', query || statusFilter.value ? 'No se encontraron órdenes.' : 'Todavía no hay órdenes.'));
 }
 
-mode.onchange = () => {
+function openSettings() {
+  settingsForm.reset();
+  byId('settings-error').textContent = '';
+  byId('settings-status').textContent = '';
+  const fields = settingsForm.elements;
+  fields.mode.value = workshop.mode;
+  for (const [name, value] of Object.entries(workshop.settings)) {
+    if (fields.namedItem(name) && name !== 'methods') fields.namedItem(name).value = value;
+  }
+  for (const input of byId('payment-methods').querySelectorAll('input')) input.checked = workshop.settings.methods.includes(input.value);
+  settingsDialog.showModal();
+}
+
+options(settingsForm.elements.mode, Object.entries(serviceNames));
+options(settingsForm.elements.initialStatus, initialStatuses.map((status) => [status, status]));
+byId('payment-methods').append(...paymentMethods.map((method) => {
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.name = 'methods';
+  input.value = method;
+  const label = document.createElement('label');
+  label.append(input, method);
+  return label;
+}));
+byId('open-settings').onclick = openSettings;
+byId('close-settings').onclick = () => settingsDialog.close();
+settingsForm.onsubmit = (event) => {
+  event.preventDefault();
+  const data = new FormData(settingsForm);
+  const { mode, ...fields } = Object.fromEntries(Array.from(data, ([key, value]) => [key, value.trim()]));
+  const methods = data.getAll('methods');
+  if (!methods.length) {
+    byId('settings-error').textContent = 'Selecciona al menos un método de pago.';
+    return;
+  }
+  const settings = { ...fields, quotePrefix: fields.quotePrefix.toUpperCase(), methods };
   try {
-    const next = { ...workshop, mode: mode.value };
+    const next = { ...workshop, mode, settings };
     workshopStore.save(next);
     workshop = next;
+    settingsDialog.close();
+    byId('settings-status').textContent = 'Configuración guardada.';
+    render();
   } catch {
-    mode.value = workshop.mode;
-    window.alert('No se pudo guardar el modo en este navegador.');
+    byId('settings-error').textContent = 'No se pudo guardar la configuración en este navegador.';
   }
 };
 options(statusFilter, [['', 'Todos los estados'], ...statuses.map((status) => [status, status])]);
@@ -383,6 +447,7 @@ form.onsubmit = (event) => {
     ...details,
     id: editingId ?? crypto.randomUUID(),
     plate: details.plate.toUpperCase(),
+    quotePrefix: editingId ? workshop.orders.find((saved) => saved.id === editingId)?.quotePrefix ?? '' : workshop.settings.quotePrefix,
     items,
     photos,
     payments: readPayments(),

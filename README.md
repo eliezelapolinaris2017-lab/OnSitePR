@@ -13,3 +13,5 @@ Desde una orden con partidas guardadas puedes imprimir la cotización, guardarla
 El expediente integra detalles técnicos, partidas por categoría, entrega estimada, fotos y pagos registrados. El balance se calcula restando los pagos del total de la cotización. Los pagos se anotan manualmente.
 
 Los datos y las fotos se guardan en el navegador. Usa datos de prueba. La integración futura con Supabase deberá incorporar inicio de sesión y aislamiento de datos por taller. El acceso al almacenamiento está en `storage.js`.
+
+En **Configuración** puedes registrar el perfil comercial, seleccionar el tipo de taller, ajustar el estado inicial, definir tarifas por hora y habilitar métodos de pago. El prefijo de cotización se aplica a las órdenes nuevas. El perfil y la nota para el cliente se toman de la configuración vigente al compartir o imprimir.
